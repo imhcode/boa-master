@@ -1,4 +1,638 @@
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, In } from 'typeorm';
+import { Debate as DebateEntity, Agent as AgentEntity, Turn as TurnEntity, Score as ScoreEntity } from '../entities';
+import { PERSONAS } from '../data/personas';
+import { DebateEngine, DebateEngineConfig } from '../engine/debate-engine';
+import type { LLMConfig } from '../engine/llm-client';
+import type { DebateMode } from '../types/debate.types';
+import type { TurnResult } from '../engine/types';
+import { scoreTurn, calculateFinalScore, calculateDebateResult, type TurnScore } from '../engine/scoring';
+
+// ─── Types ──────────────────────────────────────────────────────────
+
+interface ActiveDebate {
+  engine: DebateEngine;
+  userId: string;
+  debateId: string;
+  topic: string;
+  mode: DebateMode;
+  turnScores: TurnScore[];
+  survivedAutoAttacks: number;
+  counteredLastStand: boolean;
+  wasLosing: boolean;
+  createdAt: Date;
+}
+
+// ─── DTOs ───────────────────────────────────────────────────────────
+
+export class StartDebateBody {
+  idea!: string;
+  agents!: string[];
+  mode?: '1v1' | 'multi';
+}
+
+export class ActionBody {
+  type!: 'counter' | 'defend' | 'calm' | 'walk_out';
+  targetAgent?: string;
+  message?: string;
+}
+
+// ─── Service ────────────────────────────────────────────────────────
 
 @Injectable()
-export class DebateService {}
+export class DebateService {
+  private activeDebates = new Map<string, ActiveDebate>();
+
+  constructor(
+    @InjectRepository(DebateEntity)
+    private readonly debateRepo: Repository<DebateEntity>,
+    @InjectRepository(AgentEntity)
+    private readonly agentRepo: Repository<AgentEntity>,
+    @InjectRepository(TurnEntity)
+    private readonly turnRepo: Repository<TurnEntity>,
+    @InjectRepository(ScoreEntity)
+    private readonly scoreRepo: Repository<ScoreEntity>,
+  ) {}
+
+  // ── Start Debate ─────────────────────────────────────────────────
+
+  async startDebate(userId: string, dto: StartDebateBody) {
+    if (!dto.idea?.trim()) {
+      throw new BadRequestException('Idea is required');
+    }
+    if (!dto.agents?.length) {
+      throw new BadRequestException('At least one agent is required');
+    }
+    if (dto.agents.length > 4) {
+      throw new BadRequestException('Maximum 4 agents per debate');
+    }
+
+    // Validate persona IDs
+    for (const agentId of dto.agents) {
+      const found = PERSONAS.find(p => p.key === agentId || p.name === agentId);
+      if (!found) {
+        throw new BadRequestException(`Persona not found: ${agentId}`);
+      }
+    }
+
+    // Create engine
+    const engineConfig: DebateEngineConfig = {
+      engine: undefined as never, // uses defaults
+      llm: this.createLLMConfig(),
+    };
+    const engine = new DebateEngine(engineConfig);
+
+    const mode: DebateMode = dto.mode === 'multi' ? 'multi' : '1v1';
+    engine.init(dto.agents, dto.idea, '', mode, false);
+
+    // Save to DB
+    const debateEntity = this.debateRepo.create({
+      user_id: userId,
+      mode: this.mapModeToEntity(mode),
+      topic: dto.idea,
+      status: 'active',
+      current_turn: 0,
+      max_turns: 30,
+      started_at: new Date(),
+    });
+    const savedDebate = await this.debateRepo.save(debateEntity);
+
+    // Save agents to DB
+    const agents = engine.getAgents();
+    for (const agent of agents) {
+      const agentEntity = this.agentRepo.create({
+        debate_id: savedDebate.id,
+        persona_id: agent.id,
+        name: agent.name,
+        role: agent.mode === 'ally' ? 'ally' as const : 'opponent' as const,
+        tension: agent.tension,
+        alignment: agent.alignment,
+        trust: agent.trust,
+        patience: Math.round(agent.config.patience * 100),
+        aggressiveness: Math.round(agent.config.aggressiveness * 100),
+        influence_power: Math.round(agent.config.influence_power * 100),
+        style: agent.config.style as 'strategic' | 'aggressive' | 'calm' | 'analytical' | 'emotional',
+      });
+      await this.agentRepo.save(agentEntity);
+    }
+
+    // Store active debate
+    this.activeDebates.set(savedDebate.id, {
+      engine,
+      userId,
+      debateId: savedDebate.id,
+      topic: dto.idea,
+      mode,
+      turnScores: [],
+      survivedAutoAttacks: 0,
+      counteredLastStand: false,
+      wasLosing: false,
+      createdAt: new Date(),
+    });
+
+    return {
+      id: savedDebate.id,
+      topic: dto.idea,
+      mode,
+      agents: agents.map(a => ({
+        id: a.id,
+        name: a.name,
+        tension: a.tension,
+        alignment: a.alignment,
+        trust: a.trust,
+        mode: a.mode,
+      })),
+      session: engine.getSessionState(),
+      user: engine.getUserState(),
+      status: 'active',
+    };
+  }
+
+  // ── Get Debate ───────────────────────────────────────────────────
+
+  async getDebate(id: string) {
+    const active = this.activeDebates.get(id);
+    if (active) {
+      const agents = active.engine.getAgents();
+      const turns = active.engine.getTurnHistory();
+
+      return {
+        id,
+        topic: active.topic,
+        mode: active.mode,
+        status: 'active' as const,
+        agents: agents.map(a => ({
+          id: a.id,
+          name: a.name,
+          tension: a.tension,
+          alignment: a.alignment,
+          trust: a.trust,
+          mode: a.mode,
+        })),
+        session: active.engine.getSessionState(),
+        user: active.engine.getUserState(),
+        turns,
+      };
+    }
+
+    // Check DB for ended debate
+    const debate = await this.debateRepo.findOne({
+      where: { id },
+      relations: ['agents', 'turns'],
+    });
+    if (!debate) {
+      throw new NotFoundException('Debate not found');
+    }
+
+    const score = await this.scoreRepo.findOne({
+      where: { debate_id: id },
+    });
+
+    return {
+      id: debate.id,
+      topic: debate.topic,
+      mode: debate.mode,
+      status: debate.status,
+      currentTurn: debate.current_turn,
+      maxTurns: debate.max_turns,
+      agents: debate.agents.map(a => ({
+        id: a.id,
+        name: a.name,
+        personaId: a.persona_id,
+        tension: a.tension,
+        alignment: a.alignment,
+        trust: a.trust,
+        mode: a.role,
+        style: a.style,
+      })),
+      turns: debate.turns.map(t => ({
+        id: t.id,
+        turnNumber: t.turn_number,
+        content: t.content,
+        type: t.turn_type,
+        tensionBefore: t.tension_before,
+        tensionAfter: t.tension_after,
+      })),
+      result: debate.result,
+      score: score ? {
+        logic: score.logic_score,
+        defense: score.defense_score,
+        consistency: score.consistency_score,
+        total: score.total_score,
+        xp: score.xp_gained,
+      } : null,
+    };
+  }
+
+  // ── Process Action ───────────────────────────────────────────────
+
+  async processAction(id: string, userId: string, dto: ActionBody) {
+    const active = this.activeDebates.get(id);
+    if (!active) {
+      throw new NotFoundException('Active debate not found. It may have ended.');
+    }
+    if (active.userId !== userId) {
+      throw new BadRequestException('You are not part of this debate');
+    }
+
+    const validActions = ['counter', 'defend', 'calm', 'walk_out'];
+    if (!dto.type || !validActions.includes(dto.type)) {
+      throw new BadRequestException(`Invalid action. Must be one of: ${validActions.join(', ')}`);
+    }
+
+    // Determine message text for the engine
+    let text = dto.message ?? '';
+    if (!text) {
+      switch (dto.type) {
+        case 'counter': text = '*counter-attack*'; break;
+        case 'defend': text = '*defending position*'; break;
+        case 'calm': text = '*calming down*'; break;
+        case 'walk_out': text = ''; break;
+      }
+    }
+
+    // Track state before action for scoring
+    const agentsBefore = active.engine.getAgents();
+    const userBefore = active.engine.getUserState();
+
+    // Process via engine
+    const result = await active.engine.processUserMessage(
+      text,
+      undefined,
+      dto.type,
+      dto.targetAgent,
+    );
+
+    // Track turn score
+    const turnScore = scoreTurn(
+      userBefore?.lastArgumentStrength ?? 'none',
+      dto.type,
+      true,
+      false,
+    );
+    active.turnScores.push(turnScore);
+
+    // Check events for auto attack survival / last stand counter
+    if (result.events) {
+      for (const event of result.events) {
+        if (event.type === 'auto_attack') {
+          active.survivedAutoAttacks++;
+        }
+        if (event.type === 'last_stand') {
+          const data = event.data as unknown as Record<string, unknown>;
+          if (data?.phase === 'dust' && dto.type === 'counter') {
+            active.counteredLastStand = true;
+          }
+        }
+      }
+    }
+
+    // Check if user was losing (majority opponents before this turn)
+    const opponentsBefore = agentsBefore.filter(a => a.mode === 'opponent').length;
+    const alliesBefore = agentsBefore.filter(a => a.mode === 'ally').length;
+    if (opponentsBefore > alliesBefore && !active.wasLosing) {
+      active.wasLosing = true;
+    }
+
+    // Save turn to DB
+    const turnNumber = active.engine.getSessionState()?.turn ?? 0;
+    const turnEntity = this.turnRepo.create({
+      debate_id: id,
+      agent_id: result.agent?.id ?? null,
+      turn_number: turnNumber,
+      content: result.message ?? '',
+      turn_type: result.type === 'auto_attack' ? 'auto_attack'
+        : result.type === 'last_stand' ? 'last_stand'
+        : 'user',
+      tension_before: userBefore?.hr ?? 80,
+      tension_after: result.user?.hr ?? 80,
+      alignment_snapshot: (result.agents ?? []).reduce(
+        (acc, a) => ({ ...acc, [a.name]: a.alignment }),
+        {} as Record<string, number>,
+      ),
+      metadata: {
+        action: dto.type,
+        targetType: result.type,
+        events: result.events?.map(e => e.type) ?? [],
+      },
+    });
+    await this.turnRepo.save(turnEntity);
+
+    // Update debate turn counter
+    await this.debateRepo.update(id, { current_turn: turnNumber });
+
+    // Update agent states in DB
+    const updatedAgents = result.agents ?? (result.agent ? [result.agent] : []);
+    for (const agent of updatedAgents) {
+      await this.agentRepo.update(
+        { debate_id: id, name: agent.name },
+        {
+          tension: agent.tension,
+          alignment: agent.alignment,
+          trust: agent.trust,
+          role: agent.mode === 'ally' ? 'ally' as const : 'opponent' as const,
+          is_defeated: agent.mode === 'ally',
+          state_snapshot: { ...agent },
+        },
+      );
+    }
+
+    // If debate ended, finalize
+    if (result.type === 'ended') {
+      const finalResult = await this.endDebate(id, userId);
+      return {
+        ...this.mapTurnResult(result),
+        ended: true,
+        result: finalResult,
+      };
+    }
+
+    return {
+      ...this.mapTurnResult(result),
+      ended: false,
+    };
+  }
+
+  // ── Get Debate Result ────────────────────────────────────────────
+
+  async getResult(id: string) {
+    // Check active debates first
+    const active = this.activeDebates.get(id);
+    if (active) {
+      throw new BadRequestException('Debate is still active');
+    }
+
+    const debate = await this.debateRepo.findOne({
+      where: { id },
+      relations: ['agents', 'turns'],
+    });
+    if (!debate) {
+      throw new NotFoundException('Debate not found');
+    }
+
+    if (debate.status !== 'finished') {
+      throw new BadRequestException('Debate has not finished yet');
+    }
+
+    const score = await this.scoreRepo.findOne({
+      where: { debate_id: id },
+    });
+
+    return {
+      id: debate.id,
+      topic: debate.topic,
+      mode: debate.mode,
+      status: debate.status,
+      finishedAt: debate.finished_at,
+      result: debate.result,
+      score: score ? {
+        logic: score.logic_score,
+        defense: score.defense_score,
+        consistency: score.consistency_score,
+        total: score.total_score,
+        xp: score.xp_gained,
+        badges: score.badges,
+        insights: score.insights,
+      } : null,
+    };
+  }
+
+  // ── Get History ──────────────────────────────────────────────────
+
+  async getHistory(userId: string, page = 1, limit = 20) {
+    const skip = (page - 1) * limit;
+
+    const [debates, total] = await this.debateRepo.findAndCount({
+      where: { user_id: userId },
+      order: { started_at: 'DESC' },
+      skip,
+      take: Math.min(limit, 50),
+      relations: ['agents'],
+    });
+
+    const debateIds = debates.map(d => d.id);
+    const scores = debateIds.length > 0
+      ? await this.scoreRepo.find({ where: { debate_id: In(debateIds) } })
+      : [];
+
+    const scoreMap = new Map(scores.map(s => [s.debate_id, s]));
+
+    return {
+      debates: debates.map(d => ({
+        id: d.id,
+        topic: d.topic,
+        mode: d.mode,
+        status: d.status,
+        currentTurn: d.current_turn,
+        maxTurns: d.max_turns,
+        startedAt: d.started_at,
+        finishedAt: d.finished_at,
+        agents: d.agents.map(a => ({
+          id: a.id,
+          name: a.name,
+          mode: a.role,
+        })),
+        score: scoreMap.get(d.id) ? {
+          total: scoreMap.get(d.id)!.total_score,
+          xp: scoreMap.get(d.id)!.xp_gained,
+        } : null,
+      })),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  // ── Get Leaderboard ──────────────────────────────────────────────
+
+  async getLeaderboard(limit = 10) {
+    const scores = await this.scoreRepo.find({
+      order: { total_score: 'DESC' },
+      take: Math.min(limit, 50),
+      relations: ['user'],
+    });
+
+    return {
+      leaderboard: scores.map((s, index) => ({
+        rank: index + 1,
+        userId: s.user_id,
+        displayName: s.user?.display_name ?? 'Anonymous',
+        debateId: s.debate_id,
+        totalScore: s.total_score,
+        logic: s.logic_score,
+        defense: s.defense_score,
+        consistency: s.consistency_score,
+        xp: s.xp_gained,
+        badges: s.badges,
+        createdAt: s.created_at,
+      })),
+    };
+  }
+
+  // ── End Debate (internal) ────────────────────────────────────────
+
+  async endDebate(id: string, userId: string) {
+    const active = this.activeDebates.get(id);
+    if (!active) {
+      throw new NotFoundException('Active debate not found');
+    }
+
+    const agents = active.engine.getAgents();
+    const user = active.engine.getUserState();
+    const session = active.engine.getSessionState();
+    const turnHistory = active.engine.getTurnHistory();
+
+    // Build engine-type Debate for scoring
+    const engineDebate = {
+      id,
+      idea: active.topic,
+      mode: active.mode,
+      agents,
+      user: user ?? {
+        hr: 80,
+        hrState: 'normal' as const,
+        lastInputAt: Date.now(),
+        lastArgumentStrength: 'none' as const,
+      },
+      session: session ?? {
+        turn: 0,
+        activeAgent: null,
+        phase: 'end' as const,
+        autoAttackCount: 0,
+        userImmunityUntil: 0,
+      },
+      turns: turnHistory,
+      status: 'ended' as const,
+      createdAt: active.createdAt,
+    };
+
+    // Calculate final score
+    const fullScore = calculateFinalScore(
+      engineDebate,
+      active.turnScores,
+      active.survivedAutoAttacks,
+      active.counteredLastStand,
+      active.wasLosing,
+    );
+
+    // Calculate debate result with insights
+    const debateResult = calculateDebateResult(engineDebate, fullScore, agents);
+
+    // Save score to DB
+    const scoreEntity = this.scoreRepo.create({
+      debate_id: id,
+      user_id: userId,
+      logic_score: fullScore.logic,
+      defense_score: fullScore.defense,
+      consistency_score: fullScore.consistency,
+      total_score: fullScore.total,
+      xp_gained: fullScore.xpEarned,
+      badges: fullScore.bonuses.map(b => ({
+        type: b.type,
+        description: b.description,
+        points: b.points,
+      })),
+      insights: debateResult.insights as Record<string, unknown>,
+    });
+    await this.scoreRepo.save(scoreEntity);
+
+    // Update debate status
+    await this.debateRepo.update(id, {
+      status: 'finished',
+      finished_at: new Date(),
+      result: {
+        scores: debateResult.scores,
+        highlights: debateResult.highlights.map(h => ({
+          id: h.id,
+          role: h.role,
+          message: h.message,
+          type: h.type,
+          strength: h.strength,
+          clash: h.clash,
+        })),
+        grade: fullScore.grade,
+        bonus: fullScore.bonus,
+        bonuses: fullScore.bonuses,
+      },
+    });
+
+    // Remove from active debates
+    this.activeDebates.delete(id);
+
+    return {
+      scores: debateResult.scores,
+      grade: fullScore.grade,
+      total: fullScore.total,
+      xpEarned: fullScore.xpEarned,
+      bonuses: fullScore.bonuses,
+      insights: debateResult.insights,
+      highlights: debateResult.highlights.map(h => ({
+        role: h.role,
+        message: h.message,
+        type: h.type,
+        strength: h.strength,
+        clash: h.clash,
+      })),
+    };
+  }
+
+  // ── Private Helpers ──────────────────────────────────────────────
+
+  private createLLMConfig(): LLMConfig {
+    return {
+      provider: 'openrouter',
+      apiKey: process.env.LLM_API_KEY ?? '',
+      model: process.env.LLM_MODEL ?? 'google/gemini-2.0-flash-001',
+      baseUrl: process.env.LLM_BASE_URL ?? 'https://openrouter.ai/api/v1',
+      fallbackModels: (process.env.LLM_FALLBACK_MODELS ?? '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean),
+    };
+  }
+
+  private mapModeToEntity(mode: DebateMode): '1v1' | '1v2' | '2v2' {
+    return mode === 'multi' ? '1v2' : '1v1';
+  }
+
+  private mapTurnResult(result: TurnResult) {
+    return {
+      type: result.type,
+      agent: result.agent ? {
+        id: result.agent.id,
+        name: result.agent.name,
+        tension: result.agent.tension,
+        alignment: result.agent.alignment,
+        trust: result.agent.trust,
+        mode: result.agent.mode,
+      } : null,
+      agents: (result.agents ?? []).map(a => ({
+        id: a.id,
+        name: a.name,
+        tension: a.tension,
+        alignment: a.alignment,
+        trust: a.trust,
+        mode: a.mode,
+      })),
+      user: result.user,
+      session: result.session,
+      message: result.message ?? null,
+      events: (result.events ?? []).map(e => {
+        const mapped: Record<string, unknown> = { type: e.type };
+        if ('data' in e) mapped.data = e.data;
+        if ('agentId' in e) mapped.agentId = e.agentId;
+        if ('old' in e) mapped.old = e.old;
+        if ('new' in e) mapped.new = e.new;
+        return mapped;
+      }),
+    };
+  }
+}
