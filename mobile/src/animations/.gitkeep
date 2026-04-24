@@ -1,0 +1,6 @@
+/**
+ * BY ONE AYO — Chat Animation Helpers
+ *
+ * Reanimated-based animation hooks for chat message transitions.
+ * Each hook returns animated style + a trigger function.
+ */
