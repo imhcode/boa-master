@@ -1,0 +1,241 @@
+// ============================================================
+// BY ONE AYO — Core Type Definitions
+// ============================================================
+
+// --- Agent Types ---
+
+export interface AgentConfig {
+  name: string;
+  aggressiveness: number;
+  patience: number;
+  influence_power: number;
+  style: 'strategic' | 'aggressive' | 'calm' | 'analytical' | 'emotional';
+}
+
+export type AgentMode = 'ally' | 'neutral' | 'opponent';
+
+export interface AgentState {
+  id: string;
+  name: string;
+  tension: number;       // 0-100
+  alignment: number;     // -100 to +100
+  trust_to_user: number; // 0-100
+  mode: AgentMode;
+  aggressiveness: number;
+  patience: number;
+  influence_power: number;
+  style: string;
+  hasUsedAutoAttack: boolean;
+  hasUsedLastStand: boolean;
+  cooldowns: {
+    autoAttackUntil: number;
+  };
+}
+
+// --- Debate Types ---
+
+export type MessageRole = 'user' | 'agent' | 'system';
+export type MessageType = 'attack' | 'defend' | 'calm' | 'counter' | 'walk_out' | 'normal';
+export type MessageStrength = 'low' | 'medium' | 'high' | 'critical';
+
+export interface DebateMessage {
+  id: string;
+  role: MessageRole;
+  agentName?: string;
+  message: string;
+  type: MessageType;
+  strength: MessageStrength;
+  clash: boolean;
+  timestamp: number;
+}
+
+export type SessionPhase =
+  | 'idle'
+  | 'agent_turn'
+  | 'user_turn'
+  | 'clash'
+  | 'last_stand'
+  | 'end';
+
+export interface SessionState {
+  turn: number;
+  activeAgent: string | null;
+  phase: SessionPhase;
+  autoAttackCount: number;
+  lastStandCooldownUntil: number;
+  userImmunityUntil: number;
+  allyResponseEnabled: boolean;
+}
+
+export interface DebateSession {
+  id: string;
+  idea: string;
+  agents: AgentState[];
+  turns: DebateMessage[];
+  sessionState: SessionState;
+  status: 'active' | 'ended';
+  createdAt: number;
+  endedAt?: number;
+  result?: DebateResult;
+}
+
+export interface DebateResult {
+  logic: number;
+  defense: number;
+  consistency: number;
+  xp: number;
+  insight: {
+    strongestArgument: string;
+    weakestArgument: string;
+    emotionalSpike: number;
+  };
+  highlights: string[];
+}
+
+// --- User Types ---
+
+export type HRState = 'normal' | 'engaged' | 'high';
+
+export interface InputMetrics {
+  fastTyping: boolean;
+  longPause: boolean;
+  corrections: boolean;
+}
+
+export interface UserState {
+  hr: number;          // simulated heart rate (70-140)
+  hrState: HRState;
+  lastInputAt: number;
+  isPremium: boolean;
+}
+
+// --- UI Types ---
+
+export type Theme = 'dark' | 'light';
+
+export type OverlayType =
+  | 'none'
+  | 'clash'
+  | 'auto_attack'
+  | 'last_stand'
+  | 'coalition';
+
+// --- User Action Types ---
+
+export type UserAction = 'counter' | 'defend' | 'calm' | 'walk_out';
+
+// --- API Types ---
+
+export interface StartDebateRequest {
+  idea: string;
+  agents: string[];
+}
+
+export interface StartDebateResponse {
+  id: string;
+  idea: string;
+  agents: AgentState[];
+  status: string;
+}
+
+export interface DebateHistoryItem {
+  id: string;
+  idea: string;
+  createdAt: string;
+  scores: DebateResult | null;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  userId: string;
+  username: string;
+  avgScore: number;
+  longestSurvive: number;
+  mostAllyCreated: number;
+}
+
+export interface SubmitScoreRequest {
+  logic: number;
+  defense: number;
+  consistency: number;
+  xp?: number;
+}
+
+// --- WebSocket Event Payloads ---
+
+export interface TurnEvent {
+  agent: string;
+  message: string;
+  type: MessageType;
+  strength: MessageStrength;
+  clash: boolean;
+}
+
+export interface TensionUpdateEvent {
+  agent: string;
+  tension: number;
+  state: 'calm' | 'engaged' | 'heated';
+}
+
+export interface AlignmentUpdateEvent {
+  agent: string;
+  alignment: number;
+  mode: AgentMode;
+}
+
+export interface AutoAttackTelegraphEvent {
+  agent: string;
+  phase: string;
+  duration: number;
+  effects: string[];
+  countdown: boolean;
+}
+
+export interface AutoAttackEvent {
+  agent: string;
+  type: string;
+  strength: 'critical';
+  effects: string[];
+  message: string;
+  duration: number;
+}
+
+export interface AutoAttackAftermathEvent {
+  effects: string[];
+}
+
+export interface CoalitionEvent {
+  agents: string[];
+}
+
+export interface LastStandPhaseEvent {
+  agent?: string;
+  phase: string;
+  duration: number;
+  effects: string[];
+  message?: string;
+  special_action?: {
+    name: string;
+    description: string;
+    duration: number;
+    bonus: string;
+    penalty: string;
+  };
+}
+
+// --- LLM Types ---
+
+export interface LLMMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface LLMConfig {
+  primary: string;
+  fallback1: string;
+  fallback2: string;
+  apiKey: string;
+  baseUrl: string;
+  maxTokensPerSession: number;
+  timeoutMs: number;
+}

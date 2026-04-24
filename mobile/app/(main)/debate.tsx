@@ -1,0 +1,176 @@
+// ============================================================
+// BY ONE AYO -- Main Debate Screen
+// Home tab with 'Start Debate' button and quick stats
+// ============================================================
+
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import Colors from '../../src/theme/colors';
+import Spacing from '../../src/theme/spacing';
+import Typography from '../../src/theme/typography';
+import { useUserStore } from '../../src/store/userStore';
+
+export default function DebateScreen() {
+  const { totalDebates, xp } = useUserStore();
+
+  return (
+    <View style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>BY ONE AYO</Text>
+        <Text style={styles.headerSubtitle}>AI Debate Engine</Text>
+      </View>
+
+      {/* Stats Row */}
+      <View style={styles.statsRow}>
+        <View style={styles.statCard}>
+          <Text style={styles.statValue}>{totalDebates}</Text>
+          <Text style={styles.statLabel}>Debates</Text>
+        </View>
+        <View style={styles.statCard}>
+          <Text style={styles.statValue}>{xp}</Text>
+          <Text style={styles.statLabel}>XP</Text>
+        </View>
+        <View style={styles.statCard}>
+          <Text style={styles.statValue}>--</Text>
+          <Text style={styles.statLabel}>Win Rate</Text>
+        </View>
+      </View>
+
+      {/* Hero Section */}
+      <View style={styles.hero}>
+        <Text style={styles.heroEmoji}>⚔️</Text>
+        <Text style={styles.heroTitle}>Ready to Debate?</Text>
+        <Text style={styles.heroDescription}>
+          Present your idea and face AI opponents who will challenge every
+          aspect of your thinking.
+        </Text>
+      </View>
+
+      {/* Start Button */}
+      <Pressable
+        style={styles.startButton}
+        onPress={() => router.push('/(main)/persona-select')}
+      >
+        <Text style={styles.startButtonText}>Start Debate</Text>
+      </Pressable>
+
+      {/* Quick Actions */}
+      <View style={styles.quickActions}>
+        <Pressable style={styles.quickAction}>
+          <Text style={styles.quickActionEmoji}>🎯</Text>
+          <Text style={styles.quickActionText}>Quick Match</Text>
+        </Pressable>
+        <Pressable style={styles.quickAction}>
+          <Text style={styles.quickActionEmoji}>👥</Text>
+          <Text style={styles.quickActionText}>Multi-Agent</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background.primary,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xl,
+  },
+  header: {
+    marginBottom: Spacing.xl,
+  },
+  headerTitle: {
+    fontSize: Typography.fontSize.xxl,
+    fontWeight: Typography.fontWeight.bold as '700',
+    color: Colors.text.primary,
+    letterSpacing: 2,
+  },
+  headerSubtitle: {
+    fontSize: Typography.fontSize.md,
+    color: Colors.text.muted,
+    marginTop: Spacing.xs,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginBottom: Spacing.xxl,
+  },
+  statCard: {
+    flex: 1,
+    backgroundColor: Colors.surface.default,
+    borderRadius: 12,
+    padding: Spacing.md,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  statValue: {
+    fontSize: Typography.fontSize.xl,
+    fontWeight: Typography.fontWeight.bold as '700',
+    color: Colors.text.primary,
+  },
+  statLabel: {
+    fontSize: Typography.fontSize.xs,
+    color: Colors.text.muted,
+    marginTop: Spacing.xs,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  hero: {
+    alignItems: 'center',
+    marginBottom: Spacing.xxl,
+    paddingVertical: Spacing.lg,
+  },
+  heroEmoji: {
+    fontSize: 48,
+    marginBottom: Spacing.md,
+  },
+  heroTitle: {
+    fontSize: Typography.fontSize.title,
+    fontWeight: Typography.fontWeight.bold as '700',
+    color: Colors.text.primary,
+    marginBottom: Spacing.sm,
+  },
+  heroDescription: {
+    fontSize: Typography.fontSize.md,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: Typography.lineHeight.lg,
+    paddingHorizontal: Spacing.md,
+  },
+  startButton: {
+    backgroundColor: Colors.accent.primary,
+    paddingVertical: Spacing.lg,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginBottom: Spacing.xl,
+  },
+  startButtonText: {
+    fontSize: Typography.fontSize.xl,
+    fontWeight: Typography.fontWeight.semibold as '600',
+    color: Colors.text.primary,
+  },
+  quickActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  quickAction: {
+    flex: 1,
+    backgroundColor: Colors.surface.default,
+    borderRadius: 12,
+    padding: Spacing.md,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  quickActionEmoji: {
+    fontSize: 24,
+    marginBottom: Spacing.sm,
+  },
+  quickActionText: {
+    fontSize: Typography.fontSize.sm,
+    color: Colors.text.secondary,
+  },
+});
