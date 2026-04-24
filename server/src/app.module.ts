@@ -10,9 +10,15 @@ import { HistoryModule } from './history/history.module';
 import { LeaderboardModule } from './leaderboard/leaderboard.module';
 import { WebsocketModule } from './websocket/websocket.module';
 import { RateLimitModule } from './rate-limit/rate-limit.module';
+import { ConfigModule } from '@nestjs/config';
 
 @Module({
+
   imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '.env',
+    }),
     TypeOrmModule.forRoot(databaseConfig),
     AuthModule,
     DebateModule,
