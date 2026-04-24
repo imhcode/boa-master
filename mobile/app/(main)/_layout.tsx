@@ -119,7 +119,13 @@ export default function MainTabLayout() {
       <Tabs.Screen
         name="result"
         options={{
-          href: null, // Hidden from tab bar, accessed programmatically
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="replay"
+        options={{
+          href: null,
         }}
       />
     </Tabs>

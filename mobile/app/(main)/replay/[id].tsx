@@ -1,0 +1,377 @@
+// ============================================================
+// BY ONE AYO -- Replay Screen
+// Read-only replay of past debate with auto-play & manual mode
+// ============================================================
+
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import {
+  FlatList,
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+import Colors from '../../../src/theme/colors';
+import Spacing from '../../../src/theme/spacing';
+import Typography from '../../../src/theme/typography';
+import { useDebateStore } from '../../../src/store/debateStore';
+import type { DebateMessage } from '../../../src/types';
+
+type Speed = 1 | 2;
+
+const speakerColors: Record<string, string> = {
+  user: Colors.accent.primary,
+  ally: '#22c55e',
+  opponent: '#ef4444',
+};
+
+function getSpeakerMode(msg: DebateMessage): 'user' | 'ally' | 'opponent' {
+  if (msg.role === 'user') return 'user';
+  // Agent messages — check if agent name suggests ally or opponent
+  return 'opponent';
+}
+
+function formatTimestamp(ts: number): string {
+  return new Date(ts).toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export default function ReplayScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { debates } = useDebateStore();
+  const flatListRef = useRef<FlatList>(null);
+
+  const [visibleCount, setVisibleCount] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [speed, setSpeed] = useState<Speed>(1);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const debate = debates.find((d) => d.id === id);
+  const messages = debate?.turns ?? [];
+  const totalMessages = messages.length;
+  const progress = totalMessages > 0 ? visibleCount / totalMessages : 0;
+
+  // Initial reveal
+  useEffect(() => {
+    if (totalMessages > 0) {
+      setVisibleCount(Math.min(3, totalMessages));
+    }
+  }, [totalMessages]);
+
+  // Auto-play timer
+  useEffect(() => {
+    if (isPlaying && visibleCount < totalMessages) {
+      const delay = speed === 2 ? 800 : 1500;
+      intervalRef.current = setInterval(() => {
+        setVisibleCount((prev) => {
+          const next = prev + 1;
+          if (next >= totalMessages) {
+            setIsPlaying(false);
+            return totalMessages;
+          }
+          return next;
+        });
+      }, delay);
+    }
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [isPlaying, speed, visibleCount, totalMessages]);
+
+  // Auto-scroll
+  useEffect(() => {
+    if (visibleCount > 0) {
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+    }
+  }, [visibleCount]);
+
+  const togglePlay = () => {
+    if (visibleCount >= totalMessages) {
+      setVisibleCount(Math.min(3, totalMessages));
+      setIsPlaying(true);
+    } else {
+      setIsPlaying(!isPlaying);
+    }
+  };
+
+  const showAll = () => {
+    setVisibleCount(totalMessages);
+    setIsPlaying(false);
+  };
+
+  const visibleMessages = messages.slice(0, visibleCount);
+
+  if (!debate) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.backButton}>← Back</Text>
+          <Text style={styles.headerTitle}>Replay</Text>
+          <View style={{ width: 60 }} />
+        </View>
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyEmoji}>🔍</Text>
+          <Text style={styles.emptyTitle}>Debate not found</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Pressable onPress={() => {}}>
+          <Text style={styles.backButton}>← Back</Text>
+        </Pressable>
+        <Text style={styles.headerTitle} numberOfLines={1}>
+          {debate.idea}
+        </Text>
+        <Pressable onPress={showAll}>
+          <Text style={styles.showAllText}>Show All</Text>
+        </Pressable>
+      </View>
+
+      {/* Progress bar */}
+      <View style={styles.progressContainer}>
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
+        </View>
+        <Text style={styles.progressText}>
+          {visibleCount}/{totalMessages}
+        </Text>
+      </View>
+
+      {/* Messages */}
+      <FlatList
+        ref={flatListRef}
+        data={visibleMessages}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => {
+          const mode = getSpeakerMode(item);
+          const isUser = mode === 'user';
+          return (
+            <View
+              style={[
+                styles.messageBubble,
+                isUser && styles.userBubble,
+                item.clash && styles.clashBubble,
+              ]}
+            >
+              <View style={styles.messageHeader}>
+                <View style={styles.speakerRow}>
+                  <View
+                    style={[styles.speakerDot, { backgroundColor: speakerColors[mode] }]}
+                  />
+                  <Text style={styles.speakerName}>
+                    {item.role === 'user' ? 'You' : item.agentName ?? 'Agent'}
+                  </Text>
+                </View>
+                <View style={styles.badgeRow}>
+                  {item.clash && (
+                    <Text style={styles.clashBadge}>⚡ CLASH</Text>
+                  )}
+                  <Text style={styles.strengthBadge}>
+                    {item.strength === 'strong' ? '💪' : item.strength === 'weak' ? '😰' : '💬'}
+                  </Text>
+                  <Text style={styles.timeText}>{formatTimestamp(item.timestamp)}</Text>
+                </View>
+              </View>
+              <Text style={styles.messageContent}>{item.message}</Text>
+            </View>
+          );
+        }}
+        contentContainerStyle={styles.messageList}
+        showsVerticalScrollIndicator={false}
+      />
+
+      {/* Controls */}
+      <View style={styles.controls}>
+        <Pressable style={styles.controlButton} onPress={() => setSpeed(speed === 1 ? 2 : 1)}>
+          <Text style={styles.controlText}>{speed}x</Text>
+        </Pressable>
+        <Pressable style={styles.playButton} onPress={togglePlay}>
+          <Text style={styles.playText}>
+            {visibleCount >= totalMessages ? '↻' : isPlaying ? '⏸' : '▶'}
+          </Text>
+        </Pressable>
+        <Pressable style={styles.controlButton} onPress={showAll}>
+          <Text style={styles.controlText}>⏭</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background.primary,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.sm,
+  },
+  backButton: {
+    fontSize: Typography.fontSize.md,
+    color: Colors.accent.primary,
+  },
+  headerTitle: {
+    flex: 1,
+    fontSize: Typography.fontSize.md,
+    fontWeight: Typography.fontWeight.semibold as '600',
+    color: Colors.text.primary,
+    textAlign: 'center',
+    marginHorizontal: Spacing.sm,
+  },
+  showAllText: {
+    fontSize: Typography.fontSize.sm,
+    color: Colors.accent.primary,
+  },
+  progressContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.sm,
+  },
+  progressTrack: {
+    flex: 1,
+    height: 3,
+    backgroundColor: Colors.border,
+    borderRadius: 2,
+    marginRight: Spacing.sm,
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: Colors.accent.primary,
+    borderRadius: 2,
+  },
+  progressText: {
+    fontSize: Typography.fontSize.xs,
+    color: Colors.text.muted,
+    width: 40,
+    textAlign: 'right',
+  },
+  messageList: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.sm,
+  },
+  messageBubble: {
+    backgroundColor: Colors.background.secondary,
+    borderRadius: 12,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  userBubble: {
+    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+    borderColor: 'rgba(99, 102, 241, 0.3)',
+  },
+  clashBubble: {
+    borderColor: 'rgba(239, 68, 68, 0.5)',
+    borderWidth: 2,
+  },
+  messageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.xs,
+  },
+  speakerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  speakerDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: Spacing.xs,
+  },
+  speakerName: {
+    fontSize: Typography.fontSize.sm,
+    fontWeight: Typography.fontWeight.semibold as '600',
+    color: Colors.text.primary,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  clashBadge: {
+    fontSize: 10,
+    color: '#ef4444',
+    fontWeight: Typography.fontWeight.bold as '700',
+  },
+  strengthBadge: {
+    fontSize: 14,
+  },
+  timeText: {
+    fontSize: Typography.fontSize.xs,
+    color: Colors.text.muted,
+  },
+  messageContent: {
+    fontSize: Typography.fontSize.md,
+    color: Colors.text.primary,
+    lineHeight: Typography.lineHeight.lg,
+  },
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    backgroundColor: Colors.background.secondary,
+  },
+  controlButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  controlText: {
+    fontSize: Typography.fontSize.md,
+    color: Colors.text.secondary,
+  },
+  playButton: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: Colors.accent.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playText: {
+    fontSize: 24,
+    color: '#ffffff',
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyEmoji: {
+    fontSize: 48,
+    marginBottom: Spacing.lg,
+  },
+  emptyTitle: {
+    fontSize: Typography.fontSize.xl,
+    fontWeight: Typography.fontWeight.semibold as '600',
+    color: Colors.text.primary,
+  },
+});
