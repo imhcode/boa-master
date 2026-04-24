@@ -23,3 +23,18 @@ export * from './actions';
 
 // State machine
 export * from './state';
+
+// Prompt architecture
+export * from './prompts';
+
+// LLM client
+export * from './llm-client';
+
+// Special attacks
+export * from './special-attacks';
+
+// Influence & coalition
+export * from './influence';
+
+// Debate engine (main orchestrator)
+export * from './debate-engine';

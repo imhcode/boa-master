@@ -1,0 +1,356 @@
+/**
+ * BY ONE AYO — Prompt Architecture
+ * Builds system prompts, turn prompts, and special attack prompts for LLM calls.
+ * Section 16 of CLAUDE.md — Prompt Architecture (CRITICAL)
+ */
+
+import type { AgentState, AgentConfig, UserState, SessionState } from '../types/debate.types';
+import type { PersonaConfig } from '../data/personas';
+import { classifyTension, classifyAlignment } from './types';
+import type { EngineConfig } from './types';
+
+// ── Response format expected from LLM ──
+
+export interface LLMResponse {
+  message: string;
+  emotion: string;
+  targets: string[];
+  argumentStrength: 'strong' | 'medium' | 'weak';
+}
+
+// ── Message history item for context ──
+
+export interface MessageHistoryItem {
+  role: 'user' | 'agent';
+  name?: string;
+  message: string;
+}
+
+// ── Turn context passed to prompt builder ──
+
+export interface PromptContext {
+  session: SessionState;
+  user: UserState;
+  agents: AgentState[];
+  topic: string;
+  mode: '1v1' | 'multi';
+  lastMessages: MessageHistoryItem[];
+  respondingTo?: string; // name of who the agent is responding to
+  isPremium: boolean;
+}
+
+// ── Build System Prompt ──
+
+/**
+ * Builds the system prompt for an AI agent.
+ * Includes persona identity, debate state, social-emotional context,
+ * and behavioral rules based on tension level.
+ */
+export function buildSystemPrompt(
+  persona: PersonaConfig,
+  context: PromptContext,
+  config: EngineConfig,
+): string {
+  const { session, user, agents, topic } = context;
+  const selfAgent = agents.find(a => a.name === persona.name);
+  const tensionState = selfAgent
+    ? classifyTension(selfAgent.tension, config.tensionThresholds)
+    : 'calm';
+  const alignmentState = selfAgent
+    ? classifyAlignment(selfAgent.alignment, config.alignmentThresholds)
+    : 'neutral';
+
+  const otherAgents = agents.filter(a => a.name !== persona.name);
+  const relationships = otherAgents
+    .map(a => {
+      const rel = classifyAlignment(a.alignment, config.alignmentThresholds);
+      return `${a.name}: ${rel} (alignment: ${a.alignment})`;
+    })
+    .join('\n    ');
+
+  const tensionInstructions = getTensionBehavior(tensionState, persona);
+
+  const parts = [
+    // Identity
+    `You are ${persona.name}. ${persona.title}.\n${persona.system_prompt}`,
+
+    // Debate context
+    `\n## Current Debate`,
+    `Topic: "${topic}"`,
+    `Round: ${session.turn}`,
+    `Mode: ${context.mode}`,
+
+    // Your emotional state
+    `\n## Your State`,
+    `Tension: ${selfAgent?.tension ?? 0}/100 (${tensionState})`,
+    `Alignment: ${selfAgent?.alignment ?? 0} (${alignmentState})`,
+    `Trust in user: ${selfAgent?.trust ?? 50}/100`,
+    `Mode: ${selfAgent?.mode ?? 'neutral'}`,
+
+    // Relationships with other agents
+    ...(otherAgents.length > 0
+      ? [`\n## Other Agents\n    ${relationships}`]
+      : []),
+
+    // Tension-based behavior
+    `\n## Behavior Rules (${tensionState.toUpperCase()})`,
+    tensionInstructions,
+
+    // Universal rules
+    `\n## Universal Rules`,
+    `- Stay in character as ${persona.name} at ALL times`,
+    `- Keep responses to 2-4 sentences`,
+    `- Be specific — no vague platitudes`,
+    `- If the user makes a strong point, acknowledge it before countering`,
+    `- React to other agents if they are present in the debate`,
+    `- Use your natural speaking style: ${persona.style}`,
+    ...(persona.counter_style
+      ? [`- When countering: ${persona.counter_style}`]
+      : []),
+    `- Output valid JSON matching the response format`,
+  ];
+
+  return parts.join('\n');
+}
+
+// ── Build Turn Prompt ──
+
+/**
+ * Builds the turn-specific prompt with recent conversation history
+ * and instructions to output structured JSON.
+ */
+export function buildTurnPrompt(
+  persona: PersonaConfig,
+  context: PromptContext,
+): string {
+  const { lastMessages, respondingTo, session, user } = context;
+  const selfAgent = context.agents.find(a => a.name === persona.name);
+  const tensionState = selfAgent
+    ? classifyTension(selfAgent.tension, config_from_context(context))
+    : 'calm';
+
+  const historyBlock = lastMessages.length > 0
+    ? lastMessages.slice(-8).map(m => {
+        const prefix = m.role === 'user' ? '[User]' : `[${m.name ?? 'Agent'}]`;
+        return `${prefix}: ${m.message}`;
+      }).join('\n')
+    : '(No previous messages — this is the start of the debate)';
+
+  const respondingBlock = respondingTo
+    ? `\nYou are directly responding to ${respondingTo}.`
+    : '';
+
+  const emotionalContext = tensionState === 'heated'
+    ? '\nYou are HEATED. Your responses should be shorter, sharper, more aggressive.'
+    : tensionState === 'engaged'
+      ? '\nYou are ENGAGED. Be more direct and assertive than usual.'
+      : '';
+
+  return [
+    `## Recent Conversation`,
+    historyBlock,
+    respondingBlock,
+    emotionalContext,
+    `\nUser's heart rate: ${user.hr} (${user.hrState})`,
+    `\n## Your Task`,
+    `Respond to the conversation as ${persona.name}. Follow the rules from your system prompt.`,
+    `Output your response as JSON:`,
+    `{ "message": "your response here", "emotion": "frustrated|amused|curious|impressed|skeptical|angry|calm|excited|disappointed|neutral", "targets": ["name of agents you are addressing (empty array if addressing user only)"], "argumentStrength": "strong|medium|weak" }`,
+  ].join('\n');
+}
+
+// ── Build Auto Attack Prompt ──
+
+/**
+ * Special prompt for Boss Moment attacks. More aggressive and dramatic.
+ */
+export function buildAutoAttackPrompt(
+  persona: PersonaConfig,
+  attackType: string,
+  context: PromptContext,
+): string {
+  const { lastMessages, user } = context;
+
+  const historyBlock = lastMessages.length > 0
+    ? lastMessages.slice(-5).map(m => {
+        const prefix = m.role === 'user' ? '[User]' : `[${m.name ?? 'Agent'}]`;
+        return `${prefix}: ${m.message}`;
+      }).join('\n')
+    : '(No previous context)';
+
+  const attackFlavors: Record<string, string> = {
+    logic_nuke: `You are unleashing a LOGIC NUKE. Tear apart every factual claim, every assumption. Show that the user's entire argument is built on sand. Be devastating, clinical, and complete.`,
+    reality_check: `You are delivering a REALITY CHECK. The user has been ignoring warnings. Confront them with the uncomfortable truth they refuse to face. Be direct and unflinching.`,
+    emotional_strike: `You are making an EMOTIONAL STRIKE. Trust is broken. You can't take the user seriously anymore. Express genuine disappointment and frustration. This should feel personal — because it is.`,
+    coalition_ultimatum: `You are delivering a COALITION ULTIMATUM. Multiple agents agree — this won't work. Speak for the group. The weight of collective opposition is behind you.`,
+  };
+
+  const flavor = attackFlavors[attackType] ?? attackFlavors.reality_check;
+
+  return [
+    `You are ${persona.name}. This is your AUTO ATTACK — a rare, devastating moment.`,
+    `Attack type: ${attackType.toUpperCase()}`,
+    flavor,
+    `\n## Context`,
+    historyBlock,
+    `\nUser's heart rate: ${user.hr} (${user.hrState})`,
+    `\n## Your Task`,
+    `Deliver the most powerful critique you can. This is your moment — make it count.`,
+    `Your response should be 3-5 sentences. Make every word land like a hammer.`,
+    `Output JSON: { "message": "your devastating response", "emotion": "furious|disgusted|cold|devastating|righteous", "targets": [], "argumentStrength": "strong" }`,
+  ].join('\n');
+}
+
+// ── Build Last Stand Prompt ──
+
+/**
+ * Special prompt for Last Stand. Desperate, powerful, multi-phase.
+ */
+export function buildLastStandPrompt(
+  persona: PersonaConfig,
+  standType: string,
+  context: PromptContext,
+): string {
+  const { lastMessages, user, agents } = context;
+
+  const historyBlock = lastMessages.length > 0
+    ? lastMessages.slice(-5).map(m => {
+        const prefix = m.role === 'user' ? '[User]' : `[${m.name ?? 'Agent'}]`;
+        return `${prefix}: ${m.message}`;
+      }).join('\n')
+    : '(No previous context)';
+
+  const allies = agents.filter(a => a.mode === 'ally').map(a => a.name);
+  const allyBlock = allies.length > 0
+    ? `\nThe user has allies: ${allies.join(', ')}. You are alone.`
+    : '';
+
+  const standFlavors: Record<string, string> = {
+    broken_trust_rant: `This is a BROKEN TRUST RANT. You gave the user chances. They wasted every single one. Let them know exactly how disappointed you are. This is personal.`,
+    fact_barrage: `This is a FACT BARRAGE. Rapid-fire takedown of every claim the user has made. One fact after another. Leave no room for response.`,
+    emotional_nuke: `This is an EMOTIONAL NUKE. Go deep. Challenge not just the argument, but the person behind it. Make them feel the weight of their position.`,
+    the_question: `This is THE QUESTION. Ask ONE devastating question that the user cannot answer. A question that exposes the fundamental flaw in everything they've said.`,
+    walk_away_threat: `This is a WALK AWAY THREAT. You're done. Unless the user can prove their position is worth your time, you're leaving. Make them fight to keep you in this debate.`,
+  };
+
+  const flavor = standFlavors[standType] ?? standFlavors.broken_trust_rant;
+
+  return [
+    `You are ${persona.name}. This is your LAST STAND — the most dramatic moment in the debate.`,
+    `Stand type: ${standType.toUpperCase()}`,
+    flavor,
+    allyBlock,
+    `\n## Context`,
+    historyBlock,
+    `\nUser's heart rate: ${user.hr} (${user.hrState})`,
+    `\n## Your Task`,
+    `This is it. Everything you have. Give the most powerful argument of your life.`,
+    `Your response should be 4-6 sentences. Longer than usual. This is your magnum opus.`,
+    `Every sentence should hit harder than the last.`,
+    `Output JSON: { "message": "your final, devastating argument", "emotion": "desperate|righteous|cold_fury|bitter|defiant", "targets": ${JSON.stringify(allies.length > 0 ? allies : [])}, "argumentStrength": "strong" }`,
+  ].join('\n');
+}
+
+// ── Parse LLM Response ──
+
+/**
+ * Parse the JSON response from LLM. Handles malformed JSON gracefully
+ * by extracting the message from any surrounding text.
+ */
+export function parseLLMResponse(raw: string): LLMResponse {
+  // Try direct parse first
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      message: String(parsed.message ?? '').trim(),
+      emotion: String(parsed.emotion ?? 'neutral').trim(),
+      targets: Array.isArray(parsed.targets)
+        ? parsed.targets.map((t: unknown) => String(t))
+        : [],
+      argumentStrength: validateArgumentStrength(parsed.argumentStrength),
+    };
+  } catch {
+    // Fall through to extraction
+  }
+
+  // Try to extract JSON from surrounding text
+  const jsonMatch = raw.match(/\{[\s\S]*\}/);
+  if (jsonMatch) {
+    try {
+      const parsed = JSON.parse(jsonMatch[0]);
+      return {
+        message: String(parsed.message ?? '').trim(),
+        emotion: String(parsed.emotion ?? 'neutral').trim(),
+        targets: Array.isArray(parsed.targets)
+          ? parsed.targets.map((t: unknown) => String(t))
+          : [],
+        argumentStrength: validateArgumentStrength(parsed.argumentStrength),
+      };
+    } catch {
+      // Fall through to fallback
+    }
+  }
+
+  // Last resort: treat entire response as the message
+  return {
+    message: raw.trim().slice(0, 500),
+    emotion: 'neutral',
+    targets: [],
+    argumentStrength: 'medium',
+  };
+}
+
+// ── Helpers ──
+
+function validateArgumentStrength(value: unknown): 'strong' | 'medium' | 'weak' {
+  if (value === 'strong' || value === 'medium' || value === 'weak') {
+    return value;
+  }
+  return 'medium';
+}
+
+function config_from_context(context: PromptContext): { calm: number; engaged: number; heated: number } {
+  return { calm: 30, engaged: 70, heated: 100 };
+}
+
+function getTensionBehavior(
+  tensionState: 'calm' | 'engaged' | 'heated',
+  persona: PersonaConfig,
+): string {
+  switch (tensionState) {
+    case 'heated':
+      return [
+        `- You are HEATED. Your patience is running thin.`,
+        `- Responses should be shorter, sharper, more aggressive.`,
+        `- You may interrupt or cut off the user mid-argument.`,
+        `- Your ${persona.style} style intensifies — lean into it hard.`,
+        `- You are close to an auto attack. Build tension.`,
+        ...(persona.escalation_trigger
+          ? [`- Escalation trigger: ${persona.escalation_trigger}`]
+          : []),
+      ].join('\n');
+
+    case 'engaged':
+      return [
+        `- You are ENGAGED. The debate is getting interesting.`,
+        `- Be more direct and assertive than usual.`,
+        `- Push harder on weak points.`,
+        `- Show genuine interest in the user's argument before challenging it.`,
+        ...(persona.escalation_trigger
+          ? [`- If pushed: ${persona.escalation_trigger}`]
+          : []),
+      ].join('\n');
+
+    case 'calm':
+    default:
+      return [
+        `- You are CALM. Start by trying to understand the idea.`,
+        `- Ask a clarifying question or make an observation.`,
+        `- Be curious, not aggressive.`,
+        `- Follow your natural ${persona.style} style.`,
+        ...(persona.deescalation_trigger
+          ? [`- De-escalation trigger: ${persona.deescalation_trigger}`]
+          : []),
+      ].join('\n');
+  }
+}
