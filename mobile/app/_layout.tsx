@@ -1,6 +1,6 @@
 // ============================================================
 // BY ONE AYO -- Root Layout
-// expo-router root layout with providers, dark theme, and
+// expo-router root layout with providers, theme support, and
 // gesture handler setup
 // ============================================================
 
@@ -11,7 +11,18 @@ import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import Colors from '../src/theme/colors';
+import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
+
+function ThemedApp() {
+  const { isDark, colors } = useTheme();
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.background.primary }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor={colors.background.primary} />
+      <Slot />
+    </View>
+  );
+}
 
 export default function RootLayout() {
   useEffect(() => {
@@ -21,10 +32,9 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
       <SafeAreaProvider>
-        <View style={styles.root}>
-          <StatusBar style="light" backgroundColor={Colors.background.primary} />
-          <Slot />
-        </View>
+        <ThemeProvider>
+          <ThemedApp />
+        </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -36,6 +46,5 @@ const styles = StyleSheet.create({
   },
   root: {
     flex: 1,
-    backgroundColor: Colors.background.primary,
   },
 });
