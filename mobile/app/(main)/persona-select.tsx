@@ -4,84 +4,61 @@
 // ============================================================
 
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
+  ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 
 import Colors from '../../src/theme/colors';
 import Spacing from '../../src/theme/spacing';
 import Typography from '../../src/theme/typography';
-import { getPersonaEmoji } from '../../src/utils/helpers';
+import { PERSONAS, type PersonaConfig } from '../../src/data/personas';
+import PersonaCard from '../../src/components/PersonaCard';
+import DifficultyBadge from '../../src/components/DifficultyBadge';
 
-// --- Persona Data (MVP subset) ---
+// --- Filter tabs ---
 
-interface PersonaOption {
-  name: string;
-  category: string;
-  description: string;
-  aggressiveness: number;
-  style: string;
-}
+type FilterTab = 'all' | 'easy' | 'medium' | 'hard' | 'premium';
 
-const PERSONAS: PersonaOption[] = [
-  { name: 'CEO', category: 'Business', description: 'Strategic, results-oriented, challenges viability', aggressiveness: 0.8, style: 'strategic' },
-  { name: 'Investor', category: 'Business', description: 'Focuses on ROI, scalability, market fit', aggressiveness: 0.7, style: 'analytical' },
-  { name: 'Product Manager', category: 'Business', description: 'Questions user value, prioritization, execution', aggressiveness: 0.5, style: 'analytical' },
-  { name: 'Marketer', category: 'Business', description: 'Evaluates branding, audience, messaging', aggressiveness: 0.4, style: 'emotional' },
-  { name: 'Developer', category: 'Tech', description: 'Technical feasibility, architecture, trade-offs', aggressiveness: 0.5, style: 'analytical' },
-  { name: 'AI Researcher', category: 'Tech', description: 'Questions innovation, ethics, AI implications', aggressiveness: 0.6, style: 'analytical' },
-  { name: 'Hacker', category: 'Tech', description: 'Stress-tests assumptions, finds edge cases', aggressiveness: 0.9, style: 'aggressive' },
-  { name: 'Skeptic', category: 'Personality', description: 'Questions everything, demands evidence', aggressiveness: 0.7, style: 'analytical' },
-  { name: 'Optimist', category: 'Personality', description: 'Sees potential, but pushes for concrete plans', aggressiveness: 0.3, style: 'calm' },
-  { name: 'Realist', category: 'Personality', description: 'Practical, grounded, focuses on execution', aggressiveness: 0.5, style: 'calm' },
-  { name: 'Cynic', category: 'Personality', description: 'Assumes worst case, challenges naivety', aggressiveness: 0.9, style: 'aggressive' },
-  { name: 'Future You', category: 'Fun', description: 'Looking back — was this worth it?', aggressiveness: 0.6, style: 'emotional' },
-  { name: 'Harsh Critic', category: 'Fun', description: 'Brutally honest, no sugarcoating', aggressiveness: 0.95, style: 'aggressive' },
-  { name: 'Supportive Friend', category: 'Fun', description: 'Encouraging but still challenges weaknesses', aggressiveness: 0.2, style: 'calm' },
+const FILTER_TABS: { key: FilterTab; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'easy', label: 'Easy' },
+  { key: 'medium', label: 'Medium' },
+  { key: 'hard', label: 'Hard' },
+  { key: 'premium', label: 'Premium' },
 ];
 
-// --- Components ---
+const MAX_AGENTS = 4;
 
-function PersonaCard({
-  persona,
-  selected,
-  onPress,
-}: {
-  persona: PersonaOption;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  const borderColor = selected ? Colors.accent.primary : Colors.border;
-  const bgColor = selected ? Colors.surface.elevated : Colors.surface.default;
+// --- Filter logic ---
 
+function matchesFilter(persona: PersonaConfig, tab: FilterTab): boolean {
+  switch (tab) {
+    case 'all':
+      return true;
+    case 'premium':
+      return persona.is_premium;
+    default:
+      return persona.difficulty === tab;
+  }
+}
+
+function matchesSearch(persona: PersonaConfig, query: string): boolean {
+  if (!query.trim()) return true;
+  const q = query.toLowerCase();
   return (
-    <Pressable
-      style={[styles.card, { borderColor, backgroundColor: bgColor }]}
-      onPress={onPress}
-    >
-      <Text style={styles.cardEmoji}>{getPersonaEmoji(persona.name)}</Text>
-      <Text style={styles.cardName}>{persona.name}</Text>
-      <Text style={styles.cardCategory}>{persona.category}</Text>
-      <Text style={styles.cardDescription} numberOfLines={2}>
-        {persona.description}
-      </Text>
-      <View style={styles.aggressionBar}>
-        <View
-          style={[
-            styles.aggressionFill,
-            { width: `${persona.aggressiveness * 100}%` },
-          ]}
-        />
-      </View>
-      <Text style={styles.aggressionLabel}>
-        Aggression: {Math.round(persona.aggressiveness * 100)}%
-      </Text>
-    </Pressable>
+    persona.name.toLowerCase().includes(q) ||
+    persona.title.toLowerCase().includes(q) ||
+    persona.category.toLowerCase().includes(q)
   );
 }
 
@@ -89,27 +66,44 @@ function PersonaCard({
 
 export default function PersonaSelectScreen() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
-  function togglePersona(name: string) {
+  const filteredPersonas = useMemo(() => {
+    return PERSONAS.filter(
+      (p) => matchesFilter(p, activeTab) && matchesSearch(p, searchQuery),
+    );
+  }, [activeTab, searchQuery]);
+
+  const togglePersona = useCallback((key: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(name)) {
-        next.delete(name);
-      } else if (next.size < 4) {
-        next.add(name);
+      if (next.has(key)) {
+        next.delete(key);
+      } else if (next.size < MAX_AGENTS) {
+        next.add(key);
       }
       return next;
     });
-  }
+  }, []);
 
-  function handleStart() {
+  const handleStart = useCallback(() => {
     if (selected.size === 0) return;
     // TODO: Navigate to debate session with selected personas
+    const selectedKeys = Array.from(selected);
+    console.log('Starting debate with:', selectedKeys);
     router.back();
-  }
+  }, [selected]);
+
+  const isAtLimit = selected.size >= MAX_AGENTS;
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <StatusBar barStyle="light-content" backgroundColor={Colors.background.primary} />
+
       {/* Header */}
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} hitSlop={12}>
@@ -117,15 +111,60 @@ export default function PersonaSelectScreen() {
         </Pressable>
         <Text style={styles.headerTitle}>Choose Opponents</Text>
         <Text style={styles.headerSubtitle}>
-          Select 1-4 personas to debate with
+          Select 1–{MAX_AGENTS} personas to debate with
         </Text>
       </View>
 
-      {/* Selected count */}
+      {/* Search bar */}
+      <View style={styles.searchContainer}>
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search by name, title, or category..."
+          placeholderTextColor={Colors.text.muted}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+      </View>
+
+      {/* Filter tabs */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.tabsRow}
+      >
+        {FILTER_TABS.map((tab) => (
+          <Pressable
+            key={tab.key}
+            style={[
+              styles.tab,
+              activeTab === tab.key && styles.tabActive,
+            ]}
+            onPress={() => setActiveTab(tab.key)}
+          >
+            <Text
+              style={[
+                styles.tabLabel,
+                activeTab === tab.key && styles.tabLabelActive,
+              ]}
+            >
+              {tab.label}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+
+      {/* Selection info bar */}
       <View style={styles.selectionBar}>
-        <Text style={styles.selectionText}>
-          {selected.size} selected
-        </Text>
+        <View style={styles.selectionInfo}>
+          <Text style={styles.selectionText}>
+            {selected.size} of {MAX_AGENTS} selected
+          </Text>
+          {isAtLimit && (
+            <Text style={styles.limitText}>— limit reached</Text>
+          )}
+        </View>
         {selected.size > 0 && (
           <Pressable onPress={() => setSelected(new Set())}>
             <Text style={styles.clearText}>Clear</Text>
@@ -135,42 +174,59 @@ export default function PersonaSelectScreen() {
 
       {/* Persona Grid */}
       <FlatList
-        data={PERSONAS}
+        data={filteredPersonas}
         numColumns={2}
-        keyExtractor={(item) => item.name}
+        keyExtractor={(item) => item.key}
         columnWrapperStyle={styles.row}
         contentContainerStyle={styles.grid}
         renderItem={({ item }) => (
           <PersonaCard
             persona={item}
-            selected={selected.has(item.name)}
-            onPress={() => togglePersona(item.name)}
+            selected={selected.has(item.key)}
+            disabled={isAtLimit && !selected.has(item.key)}
+            onPress={() => togglePersona(item.key)}
           />
         )}
         showsVerticalScrollIndicator={false}
+        ListEmptyComponent={
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyEmoji}>🔍</Text>
+            <Text style={styles.emptyTitle}>No personas found</Text>
+            <Text style={styles.emptySubtitle}>
+              Try adjusting your search or filters
+            </Text>
+          </View>
+        }
       />
 
-      {/* Start Button */}
+      {/* Footer with Start button */}
       <View style={styles.footer}>
         <Pressable
-          style={[styles.startButton, selected.size === 0 && styles.buttonDisabled]}
+          style={[
+            styles.startButton,
+            selected.size === 0 && styles.buttonDisabled,
+          ]}
           onPress={handleStart}
           disabled={selected.size === 0}
         >
           <Text style={styles.startButtonText}>
-            Start Debate ({selected.size})
+            Start Debate{selected.size > 0 ? ` (${selected.size})` : ''}
           </Text>
         </Pressable>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
+// --- Styles ---
+
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
     backgroundColor: Colors.background.primary,
   },
+
+  // Header
   header: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.lg,
@@ -191,6 +247,52 @@ const styles = StyleSheet.create({
     color: Colors.text.secondary,
     marginTop: Spacing.xs,
   },
+
+  // Search
+  searchContainer: {
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.sm,
+  },
+  searchInput: {
+    backgroundColor: Colors.surface.default,
+    borderRadius: 10,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    fontSize: Typography.fontSize.md,
+    color: Colors.text.primary,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+
+  // Filter tabs
+  tabsRow: {
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  tab: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: 20,
+    backgroundColor: Colors.surface.default,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  tabActive: {
+    backgroundColor: Colors.accent.primary,
+    borderColor: Colors.accent.primary,
+  },
+  tabLabel: {
+    fontSize: Typography.fontSize.sm,
+    fontWeight: Typography.fontWeight.medium as '500',
+    color: Colors.text.secondary,
+  },
+  tabLabelActive: {
+    color: Colors.text.primary,
+    fontWeight: Typography.fontWeight.semibold as '600',
+  },
+
+  // Selection bar
   selectionBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -198,15 +300,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     marginBottom: Spacing.sm,
   },
+  selectionInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   selectionText: {
     fontSize: Typography.fontSize.md,
     color: Colors.accent.primary,
     fontWeight: Typography.fontWeight.semibold as '600',
   },
+  limitText: {
+    fontSize: Typography.fontSize.sm,
+    color: Colors.text.muted,
+    marginLeft: Spacing.xs,
+  },
   clearText: {
     fontSize: Typography.fontSize.md,
     color: Colors.text.muted,
   },
+
+  // Grid
   grid: {
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.xxl,
@@ -215,51 +328,29 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     marginBottom: Spacing.sm,
   },
-  card: {
-    flex: 1,
-    borderRadius: 12,
-    padding: Spacing.md,
-    borderWidth: 1.5,
+
+  // Empty state
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.xxl * 2,
   },
-  cardEmoji: {
-    fontSize: 28,
-    marginBottom: Spacing.sm,
+  emptyEmoji: {
+    fontSize: 40,
+    marginBottom: Spacing.md,
   },
-  cardName: {
-    fontSize: Typography.fontSize.md,
+  emptyTitle: {
+    fontSize: Typography.fontSize.lg,
     fontWeight: Typography.fontWeight.semibold as '600',
     color: Colors.text.primary,
+    marginBottom: Spacing.xs,
   },
-  cardCategory: {
-    fontSize: Typography.fontSize.xs,
+  emptySubtitle: {
+    fontSize: Typography.fontSize.md,
     color: Colors.text.muted,
-    marginTop: 2,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
-  cardDescription: {
-    fontSize: Typography.fontSize.xs,
-    color: Colors.text.secondary,
-    marginTop: Spacing.sm,
-    lineHeight: Typography.lineHeight.sm,
-  },
-  aggressionBar: {
-    height: 3,
-    backgroundColor: Colors.background.tertiary,
-    borderRadius: 2,
-    marginTop: Spacing.sm,
-    overflow: 'hidden',
-  },
-  aggressionFill: {
-    height: '100%',
-    backgroundColor: Colors.tension.heated,
-    borderRadius: 2,
-  },
-  aggressionLabel: {
-    fontSize: 9,
-    color: Colors.text.muted,
-    marginTop: 2,
-  },
+
+  // Footer
   footer: {
     position: 'absolute',
     bottom: 0,
