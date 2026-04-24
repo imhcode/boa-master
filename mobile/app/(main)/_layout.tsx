@@ -116,6 +116,12 @@ export default function MainTabLayout() {
           href: null, // Hidden from tab bar, accessed programmatically
         }}
       />
+      <Tabs.Screen
+        name="result"
+        options={{
+          href: null, // Hidden from tab bar, accessed programmatically
+        }}
+      />
     </Tabs>
   );
 }
