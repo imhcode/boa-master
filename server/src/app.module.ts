@@ -9,6 +9,7 @@ import { PersonaModule } from './persona/persona.module';
 import { HistoryModule } from './history/history.module';
 import { LeaderboardModule } from './leaderboard/leaderboard.module';
 import { WebsocketModule } from './websocket/websocket.module';
+import { RateLimitModule } from './rate-limit/rate-limit.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { WebsocketModule } from './websocket/websocket.module';
     HistoryModule,
     LeaderboardModule,
     WebsocketModule,
+    RateLimitModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
