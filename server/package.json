@@ -43,6 +43,7 @@
     "@types/passport-jwt": "^4.0.1",
     "jest": "^29.7.0",
     "nest-cli": "^0.0.1",
+    "socket.io-client": "^4.8.3",
     "ts-jest": "^29.2.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.0"
