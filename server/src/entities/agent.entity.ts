@@ -28,22 +28,22 @@ export class Agent {
   @Column({ type: 'enum', enum: ['opponent', 'ally'] })
   role: AgentRole;
 
-  @Column({ type: 'int', default: 0 })
+  @Column({ type: 'float', default: 0 })
   tension: number;
 
-  @Column({ type: 'int', default: 0 })
+  @Column({ type: 'float', default: 0 })
   alignment: number;
 
-  @Column({ type: 'int', default: 50 })
+  @Column({ type: 'float', default: 50 })
   trust: number;
 
-  @Column({ type: 'int', default: 70 })
+  @Column({ type: 'float', default: 70 })
   patience: number;
 
-  @Column({ type: 'int', default: 50 })
+  @Column({ type: 'float', default: 50 })
   aggressiveness: number;
 
-  @Column({ type: 'int', default: 30 })
+  @Column({ type: 'float', default: 30 })
   influence_power: number;
 
   @Column({

@@ -55,12 +55,12 @@ interface ChatCompletionRequest {
 // ── Create Client ──
 
 export function createLLMClient(config: LLMConfig): LLMClient {
-  return new OpenRouterClient(config);
+  return new GLMClient(config);
 }
 
 // ── Implementation ──
 
-class OpenRouterClient implements LLMClient {
+class GLMClient implements LLMClient {
   private config: LLMConfig;
 
   constructor(config: LLMConfig) {
@@ -162,8 +162,6 @@ class OpenRouterClient implements LLMClient {
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${this.config.apiKey}`,
-        'HTTP-Referer': 'https://byoneayo.app',
-        'X-Title': 'BY ONE AYO',
       },
       body: JSON.stringify(body),
     });
@@ -193,8 +191,10 @@ class OpenRouterClient implements LLMClient {
 
     const data = await response.json();
 
-    const content = data?.choices?.[0]?.message?.content;
-    if (typeof content !== 'string') {
+    // GLM models return content in reasoning_content when using reasoning mode
+    const message = data?.choices?.[0]?.message;
+    const content = message?.content || message?.reasoning_content;
+    if (typeof content !== 'string' || content.trim().length === 0) {
       throw new LLMError('No content in response', 'EMPTY_RESPONSE', true, model);
     }
 
@@ -228,8 +228,6 @@ class OpenRouterClient implements LLMClient {
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${this.config.apiKey}`,
-        'HTTP-Referer': 'https://byoneayo.app',
-        'X-Title': 'BY ONE AYO',
       },
       body: JSON.stringify(body),
     });
@@ -278,9 +276,10 @@ class OpenRouterClient implements LLMClient {
 
           try {
             const json = JSON.parse(trimmed.slice(6));
-            const delta = json?.choices?.[0]?.delta?.content;
-            if (typeof delta === 'string' && delta.length > 0) {
-              yield delta;
+            const delta = json?.choices?.[0]?.delta;
+            const chunk = delta?.content || delta?.reasoning_content;
+            if (typeof chunk === 'string' && chunk.length > 0) {
+              yield chunk;
             }
           } catch {
             // Skip malformed SSE chunks
