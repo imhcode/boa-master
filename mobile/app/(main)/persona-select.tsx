@@ -3,9 +3,12 @@
 // Grid of persona cards for selecting debate opponents
 // ============================================================
 
-import { router } from 'expo-router';
+import {
+  router
+} from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -24,6 +27,7 @@ import Typography from '../../src/theme/typography';
 import { PERSONAS, type PersonaConfig } from '../../src/data/personas';
 import PersonaCard from '../../src/components/PersonaCard';
 import DifficultyBadge from '../../src/components/DifficultyBadge';
+import { apiClient } from '../../src/utils/api';
 
 // --- Filter tabs ---
 
@@ -68,6 +72,9 @@ export default function PersonaSelectScreen() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [topic, setTopic] = useState('');
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState('');
 
   const filteredPersonas = useMemo(() => {
     return PERSONAS.filter(
@@ -87,13 +94,29 @@ export default function PersonaSelectScreen() {
     });
   }, []);
 
-  const handleStart = useCallback(() => {
-    if (selected.size === 0) return;
-    // TODO: Navigate to debate session with selected personas
+  const handleStart = useCallback(async () => {
+    if (selected.size === 0 || starting) return;
+
     const selectedKeys = Array.from(selected);
-    console.log('Starting debate with:', selectedKeys);
-    router.back();
-  }, [selected]);
+    const idea = topic.trim() || 'Let\'s debate a topic of your choice';
+
+    setStarting(true);
+    setStartError('');
+
+    try {
+      const { data } = await apiClient.post<{ id: string; idea: string }>('/debate/start', {
+        idea,
+        agents: selectedKeys,
+      });
+
+      router.push(`/(main)/debate/${data.id}`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to start debate';
+      setStartError(message);
+    } finally {
+      setStarting(false);
+    }
+  }, [selected, topic, starting]);
 
   const isAtLimit = selected.size >= MAX_AGENTS;
 
@@ -127,6 +150,21 @@ export default function PersonaSelectScreen() {
           returnKeyType="search"
         />
       </View>
+
+      {/* Topic input */}
+      <View style={styles.topicContainer}>
+        <TextInput
+          style={styles.topicInput}
+          placeholder="What's your debate topic or idea?"
+          placeholderTextColor={Colors.text.muted}
+          value={topic}
+          onChangeText={setTopic}
+          autoCorrect={false}
+          returnKeyType="done"
+          editable={!starting}
+        />
+      </View>
+      {startError ? <Text style={styles.startErrorText}>{startError}</Text> : null}
 
       {/* Filter tabs */}
       <ScrollView
@@ -204,14 +242,18 @@ export default function PersonaSelectScreen() {
         <Pressable
           style={[
             styles.startButton,
-            selected.size === 0 && styles.buttonDisabled,
+            (selected.size === 0 || starting) && styles.buttonDisabled,
           ]}
           onPress={handleStart}
-          disabled={selected.size === 0}
+          disabled={selected.size === 0 || starting}
         >
-          <Text style={styles.startButtonText}>
-            Start Debate{selected.size > 0 ? ` (${selected.size})` : ''}
-          </Text>
+          {starting ? (
+            <ActivityIndicator color={Colors.text.primary} />
+          ) : (
+            <Text style={styles.startButtonText}>
+              Start Debate{selected.size > 0 ? ` (${selected.size})` : ''}
+            </Text>
+          )}
         </Pressable>
       </View>
     </KeyboardAvoidingView>
@@ -262,6 +304,28 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+
+  // Topic
+  topicContainer: {
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.sm,
+  },
+  topicInput: {
+    backgroundColor: Colors.accent.primary + '15',
+    borderRadius: 10,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    fontSize: Typography.fontSize.md,
+    color: Colors.text.primary,
+    borderWidth: 1,
+    borderColor: Colors.accent.primary + '40',
+  },
+  startErrorText: {
+    fontSize: Typography.fontSize.sm,
+    color: Colors.error,
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.sm,
   },
 
   // Filter tabs

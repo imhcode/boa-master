@@ -2,11 +2,13 @@
 // BY ONE AYO — Live Debate Screen
 // Main chat UI with streaming, action buttons, and status bars
 // Route: /(main)/debate/[id]
+// Connected to backend via REST + WebSocket (socket.io)
 // ============================================================
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, router } from 'expo-router';
 import {
+  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -16,14 +18,23 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { io, Socket } from 'socket.io-client';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
 import Typography from '../../../src/theme/typography';
+import { apiClient } from '../../../src/utils/api';
 import { useDebateStore } from '../../../src/store/debateStore';
 import { useUserStore } from '../../../src/store/userStore';
 import { useUIStore } from '../../../src/store/uiStore';
-import type { DebateMessage, UserAction } from '../../../src/types';
+import type {
+  AgentState,
+  DebateMessage,
+  DebateResult,
+  MessageStrength,
+  MessageType,
+  UserAction,
+} from '../../../src/types';
 
 import ChatMessage from '../../../src/components/ChatMessage';
 import TypingIndicator from '../../../src/components/TypingIndicator';
@@ -32,6 +43,76 @@ import DebateHeader from '../../../src/components/DebateHeader';
 import TensionBar from '../../../src/components/TensionBar';
 import AlignmentIndicator from '../../../src/components/AlignmentIndicator';
 import HeartRateDisplay from '../../../src/components/HeartRateDisplay';
+
+// --- Backend response types ---
+
+interface DebateStateResponse {
+  id: string;
+  idea: string;
+  status: string;
+  agents: Array<{
+    id: string;
+    name: string;
+    tension: number;
+    alignment: number;
+    trust_to_user: number;
+    mode: string;
+    aggressiveness: number;
+    patience: number;
+    influence_power: number;
+    style: string;
+    hasUsedAutoAttack: boolean;
+    hasUsedLastStand: boolean;
+  }>;
+  turns: Array<{
+    id: string;
+    role: string;
+    agentName?: string;
+    message: string;
+    type: string;
+    strength: string;
+    clash: boolean;
+    timestamp: string;
+  }>;
+  turnCount: number;
+  phase: string;
+}
+
+interface TurnPayload {
+  agent: string;
+  message: string;
+  type: MessageType;
+  strength: MessageStrength;
+  clash: boolean;
+  streaming?: boolean;
+}
+
+interface TensionPayload {
+  agent: string;
+  tension: number;
+  state: 'calm' | 'engaged' | 'heated';
+}
+
+interface AlignmentPayload {
+  agent: string;
+  alignment: number;
+  mode: 'ally' | 'neutral' | 'opponent';
+}
+
+interface DebateEndPayload {
+  logic: number;
+  defense: number;
+  consistency: number;
+  xp: number;
+  insight: {
+    strongestArgument: string;
+    weakestArgument: string;
+    emotionalSpike: number;
+  };
+  highlights: string[];
+}
+
+const SOCKET_URL = process.env.EXPO_PUBLIC_SOCKET_URL || process.env.EXPO_PUBLIC_WS_URL || 'http://localhost:3000';
 
 export default function LiveDebateScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -42,20 +123,239 @@ export default function LiveDebateScreen() {
     sessionState,
     isStreaming,
     addTurn,
+    updateAgentState,
     updateSessionState,
     setStreaming,
     endDebate,
+    startDebate,
   } = useDebateStore();
   const { userState } = useUserStore();
   const { showOverlay, hideOverlay } = useUIStore();
 
   const [inputText, setInputText] = useState('');
   const [streamingText, setStreamingText] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
   const flatListRef = useRef<FlatList>(null);
   const inputRef = useRef<TextInput>(null);
+  const socketRef = useRef<Socket | null>(null);
 
   const isUserTurn = sessionState.phase === 'user_turn';
   const isEnded = sessionState.phase === 'end';
+
+  // --- Fetch debate state on mount ---
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchDebate() {
+      try {
+        const { data } = await apiClient.get<DebateStateResponse>(`/debate/${id}`);
+        if (cancelled) return;
+
+        // Populate the store with fetched data
+        const agentStates: AgentState[] = data.agents.map((a) => ({
+          id: a.id,
+          name: a.name,
+          tension: a.tension,
+          alignment: a.alignment,
+          trust_to_user: a.trust_to_user,
+          mode: a.mode as AgentState['mode'],
+          aggressiveness: a.aggressiveness,
+          patience: a.patience,
+          influence_power: a.influence_power,
+          style: a.style,
+          hasUsedAutoAttack: a.hasUsedAutoAttack,
+          hasUsedLastStand: a.hasUsedLastStand,
+          cooldowns: { autoAttackUntil: 0 },
+        }));
+
+        const fetchedTurns: DebateMessage[] = data.turns.map((t) => ({
+          id: t.id,
+          role: t.role as DebateMessage['role'],
+          agentName: t.agentName,
+          message: t.message,
+          type: t.type as DebateMessage['type'],
+          strength: t.strength as DebateMessage['strength'],
+          clash: t.clash,
+          timestamp: new Date(t.timestamp).getTime(),
+        }));
+
+        // Populate store using startDebate + manual turns injection
+        startDebate(data.idea, agentStates.map((a) => ({
+          name: a.name,
+          aggressiveness: a.aggressiveness,
+          patience: a.patience,
+          influence_power: a.influence_power,
+          style: a.style as AgentState['style'],
+        })));
+
+        // Replay existing turns
+        for (const turn of fetchedTurns) {
+          addTurn(turn);
+        }
+
+        updateSessionState({
+          turn: data.turnCount || fetchedTurns.length,
+          phase: (data.phase as typeof sessionState.phase) || 'user_turn',
+        });
+
+        setLoading(false);
+      } catch (err) {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Failed to load debate');
+        setLoading(false);
+      }
+    }
+
+    fetchDebate();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // --- WebSocket connection ---
+  useEffect(() => {
+    if (!id) return;
+
+    const token = apiClient.get?.toString(); // token is auto-attached
+    const socket = io(SOCKET_URL, {
+      transports: ['websocket'],
+      query: { debateId: id },
+    });
+
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      // Join debate room
+      socket.emit('join_debate', { debateId: id });
+    });
+
+    // --- Agent turn (streaming) ---
+    socket.on('turn', (payload: TurnPayload) => {
+      if (payload.streaming) {
+        // Start streaming
+        setStreaming(true);
+        setStreamingText(payload.message);
+        updateSessionState({ phase: 'agent_turn', activeAgent: payload.agent });
+      } else {
+        // Final message — stop streaming
+        setStreaming(false);
+        setStreamingText('');
+
+        addTurn({
+          id: crypto.randomUUID(),
+          role: 'agent',
+          agentName: payload.agent,
+          message: payload.message,
+          type: payload.type,
+          strength: payload.strength,
+          clash: payload.clash,
+          timestamp: Date.now(),
+        });
+
+        updateSessionState({
+          phase: 'user_turn',
+          activeAgent: null,
+          turn: useDebateStore.getState().sessionState.turn + 1,
+        });
+
+        if (payload.clash) {
+          showOverlay('clash');
+          setTimeout(() => hideOverlay(), 800);
+        }
+      }
+    });
+
+    // --- Turn stream chunk ---
+    socket.on('turn_chunk', (payload: { agent: string; chunk: string }) => {
+      setStreaming(true);
+      setStreamingText((prev) => prev + payload.chunk);
+      updateSessionState({ phase: 'agent_turn', activeAgent: payload.agent });
+    });
+
+    // --- Turn end (streaming complete) ---
+    socket.on('turn_end', (payload: TurnPayload) => {
+      setStreaming(false);
+      setStreamingText('');
+
+      addTurn({
+        id: crypto.randomUUID(),
+        role: 'agent',
+        agentName: payload.agent,
+        message: payload.message,
+        type: payload.type,
+        strength: payload.strength,
+        clash: payload.clash,
+        timestamp: Date.now(),
+      });
+
+      updateSessionState({
+        phase: 'user_turn',
+        activeAgent: null,
+        turn: useDebateStore.getState().sessionState.turn + 1,
+      });
+
+      if (payload.clash) {
+        showOverlay('clash');
+        setTimeout(() => hideOverlay(), 800);
+      }
+    });
+
+    // --- Tension update ---
+    socket.on('tension_update', (payload: TensionPayload) => {
+      const agent = useDebateStore.getState().agents.find((a) => a.name === payload.agent);
+      if (agent) {
+        updateAgentState(agent.id, { tension: payload.tension });
+      }
+    });
+
+    // --- Alignment update ---
+    socket.on('alignment_update', (payload: AlignmentPayload) => {
+      const agent = useDebateStore.getState().agents.find((a) => a.name === payload.agent);
+      if (agent) {
+        updateAgentState(agent.id, { alignment: payload.alignment, mode: payload.mode });
+      }
+    });
+
+    // --- Auto attack ---
+    socket.on('auto_attack', (payload: { agent: string; message: string; effects: string[] }) => {
+      showOverlay('auto_attack');
+      setTimeout(() => hideOverlay(), 5000);
+
+      addTurn({
+        id: crypto.randomUUID(),
+        role: 'agent',
+        agentName: payload.agent,
+        message: payload.message,
+        type: 'attack',
+        strength: 'critical',
+        clash: true,
+        timestamp: Date.now(),
+      });
+    });
+
+    // --- Debate end ---
+    socket.on('debate_end', (payload: DebateEndPayload) => {
+      const result: DebateResult = {
+        logic: payload.logic,
+        defense: payload.defense,
+        consistency: payload.consistency,
+        xp: payload.xp,
+        insight: payload.insight,
+        highlights: payload.highlights,
+      };
+
+      endDebate(result);
+      updateSessionState({ phase: 'end' });
+    });
+
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- Auto-scroll to bottom ---
   const scrollToBottom = useCallback(() => {
@@ -67,61 +367,6 @@ export default function LiveDebateScreen() {
   useEffect(() => {
     scrollToBottom();
   }, [turns, streamingText, scrollToBottom]);
-
-  // --- Mock: simulate agent response for development ---
-  const simulateAgentResponse = useCallback(() => {
-    if (!currentDebate || isEnded) return;
-
-    const agent = agents[0];
-    if (!agent) return;
-
-    updateSessionState({ phase: 'agent_turn', activeAgent: agent.name });
-
-    const responses = [
-      "That's an interesting idea, but have you considered the market saturation?",
-      "I see potential here, but the execution risk is significant.",
-      "Your logic has a gap — how do you plan to acquire initial users?",
-      "Interesting perspective. But what happens when competitors catch up?",
-      "The financial projections seem optimistic. Can you back those numbers?",
-    ];
-
-    const fullMessage = responses[Math.floor(Math.random() * responses.length)];
-
-    // Simulate streaming word by word
-    setStreaming(true);
-    setStreamingText('');
-    const words = fullMessage.split(' ');
-    let accumulated = '';
-
-    words.forEach((word, i) => {
-      setTimeout(() => {
-        accumulated += (i === 0 ? '' : ' ') + word;
-        setStreamingText(accumulated);
-
-        if (i === words.length - 1) {
-          setStreaming(false);
-          setStreamingText('');
-
-          addTurn({
-            id: crypto.randomUUID(),
-            role: 'agent',
-            agentName: agent.name,
-            message: fullMessage,
-            type: 'attack',
-            strength: 'medium',
-            clash: false,
-            timestamp: Date.now(),
-          });
-
-          updateSessionState({
-            phase: 'user_turn',
-            activeAgent: null,
-            turn: sessionState.turn + 1,
-          });
-        }
-      }, i * 120);
-    });
-  }, [currentDebate, agents, isEnded, sessionState.turn, addTurn, updateSessionState, setStreaming]);
 
   // --- Send user message ---
   const handleSend = useCallback(() => {
@@ -142,9 +387,14 @@ export default function LiveDebateScreen() {
 
     inputRef.current?.blur();
 
-    // Trigger agent response after a short delay
-    setTimeout(() => simulateAgentResponse(), 800);
-  }, [inputText, isUserTurn, addTurn, simulateAgentResponse]);
+    // Emit to WebSocket
+    socketRef.current?.emit('user_message', {
+      debateId: id,
+      message: text,
+    });
+
+    updateSessionState({ phase: 'agent_turn' });
+  }, [inputText, isUserTurn, id, addTurn, updateSessionState]);
 
   // --- Handle action button ---
   const handleAction = useCallback((action: UserAction) => {
@@ -161,6 +411,11 @@ export default function LiveDebateScreen() {
         timestamp: Date.now(),
       });
 
+      socketRef.current?.emit('user_action', {
+        debateId: id,
+        action: 'walk_out',
+      });
+
       endDebate({
         logic: 45,
         defense: 30,
@@ -174,7 +429,7 @@ export default function LiveDebateScreen() {
         highlights: ['You walked out of the debate'],
       });
 
-      router.replace(`/debate/${currentDebate?.id}`);
+      router.replace('/(main)');
       return;
     }
 
@@ -188,9 +443,13 @@ export default function LiveDebateScreen() {
       timestamp: Date.now(),
     });
 
-    // Agent responds to action
-    setTimeout(() => simulateAgentResponse(), 800);
-  }, [isUserTurn, currentDebate, addTurn, endDebate, simulateAgentResponse, router]);
+    socketRef.current?.emit('user_action', {
+      debateId: id,
+      action,
+    });
+
+    updateSessionState({ phase: 'agent_turn' });
+  }, [isUserTurn, id, addTurn, endDebate, updateSessionState, router]);
 
   // --- Build chat data (messages + optional streaming) ---
   const chatData = useMemo(() => {
@@ -243,6 +502,37 @@ export default function LiveDebateScreen() {
     },
     [sessionState.activeAgent],
   );
+
+  // --- Loading state ---
+  if (loading) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.loadingState}>
+          <ActivityIndicator color={Colors.accent.primary} size="large" />
+          <Text style={styles.loadingText}>Loading debate...</Text>
+        </View>
+      </View>
+    );
+  }
+
+  // --- Error state ---
+  if (error) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyEmoji}>&#x26A0;&#xFE0F;</Text>
+          <Text style={styles.emptyTitle}>Failed to Load</Text>
+          <Text style={styles.emptyDescription}>{error}</Text>
+          <Pressable
+            style={styles.backButton}
+            onPress={() => router.replace('/(main)')}
+          >
+            <Text style={styles.backButtonText}>Back to Home</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
 
   // --- Empty state / not found ---
   if (!currentDebate) {
@@ -363,6 +653,16 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background.primary,
+  },
+  loadingState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
+  },
+  loadingText: {
+    fontSize: Typography.fontSize.md,
+    color: Colors.text.secondary,
   },
   emptyState: {
     flex: 1,
