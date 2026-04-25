@@ -30,11 +30,17 @@ export * from './prompts';
 // LLM client
 export * from './llm-client';
 
+// Resilient LLM (3-layer fallback)
+export * from './resilient-llm';
+
 // Special attacks
 export * from './special-attacks';
 
 // Influence & coalition
 export * from './influence';
+
+// Scoring system
+export * from './scoring';
 
 // Debate engine (main orchestrator)
 export * from './debate-engine';

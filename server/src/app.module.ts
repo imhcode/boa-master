@@ -11,9 +11,9 @@ import { LeaderboardModule } from './leaderboard/leaderboard.module';
 import { WebsocketModule } from './websocket/websocket.module';
 import { RateLimitModule } from './rate-limit/rate-limit.module';
 import { ConfigModule } from '@nestjs/config';
+import { HealthModule } from './common/health/health.module';
 
 @Module({
-
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
@@ -27,6 +27,7 @@ import { ConfigModule } from '@nestjs/config';
     LeaderboardModule,
     WebsocketModule,
     RateLimitModule,
+    HealthModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
