@@ -140,8 +140,11 @@ describe('Tension System', () => {
   });
 
   it('should detect clash zone', () => {
+    const heatedAgent = makeAgent({ tension: 75 });
+    expect(isInClashZone(heatedAgent, config)).toBe(true);
+
     const engagedAgent = makeAgent({ tension: 50 });
-    expect(isInClashZone(engagedAgent, config)).toBe(true);
+    expect(isInClashZone(engagedAgent, config)).toBe(false);
 
     const calmAgent = makeAgent({ tension: 20 });
     expect(isInClashZone(calmAgent, config)).toBe(false);
@@ -149,8 +152,10 @@ describe('Tension System', () => {
 
   it('should return correct tension descriptions', () => {
     expect(getTensionDescription(0)).toBe('Calm');
-    expect(getTensionDescription(20)).toBe('Engaged');
-    expect(getTensionDescription(50)).toBe('Tense');
+    expect(getTensionDescription(10)).toBe('Calm');
+    expect(getTensionDescription(20)).toBe('Warming Up');
+    expect(getTensionDescription(35)).toBe('Engaged');
+    expect(getTensionDescription(55)).toBe('Tense');
     expect(getTensionDescription(75)).toBe('Heated');
     expect(getTensionDescription(90)).toBe('Intense');
     expect(getTensionDescription(98)).toBe('Critical');

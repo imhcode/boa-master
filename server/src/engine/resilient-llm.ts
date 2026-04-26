@@ -133,6 +133,53 @@ export class ResilientLLMClient implements LLMClient {
     yield result.content;
   }
 
+  /**
+   * True streaming variant — yields LLM chunks in real-time.
+   * Falls back to yielding the full response as a single chunk on error.
+   * No circuit breaker or retry during streaming to preserve low latency.
+   */
+  async *generateStreamRaw(prompt: string, systemPrompt: string): AsyncGenerator<string> {
+    try {
+      // Try primary model streaming
+      const stream = this.inner.generateStream(prompt, systemPrompt);
+      let receivedAny = false;
+      let fullContent = '';
+
+      for await (const chunk of stream) {
+        receivedAny = true;
+        fullContent += chunk;
+        yield chunk;
+      }
+
+      if (receivedAny) {
+        this.recordSuccess();
+      } else {
+        // Stream completed without content — fall back to non-streaming generate
+        this.logger.warn('Stream yielded no content — falling back to generate()');
+        const result = await this.resilientCall(
+          () => this.inner.generate(prompt, systemPrompt),
+          systemPrompt,
+        );
+        yield result.content;
+      }
+    } catch (err) {
+      this.logger.warn(`Stream failed: ${err instanceof Error ? err.message : err} — falling back to generate()`);
+      try {
+        const result = await this.resilientCall(
+          () => this.inner.generate(prompt, systemPrompt),
+          systemPrompt,
+        );
+        yield result.content;
+      } catch (fallbackErr) {
+        // Last resort: cached fallback
+        const style = this.extractStyleFromPrompt(systemPrompt);
+        const cached = getFallbackResponse(style);
+        this.logger.error('All streaming and fallback failed — yielding cached response');
+        yield cached;
+      }
+    }
+  }
+
   // ── Core Resilient Call Logic ──
 
   private async resilientCall(

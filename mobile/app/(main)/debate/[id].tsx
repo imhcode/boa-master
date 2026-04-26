@@ -26,6 +26,7 @@ import Typography from '../../../src/theme/typography';
 import { apiClient } from '../../../src/utils/api';
 import { useDebateStore } from '../../../src/store/debateStore';
 import { useUserStore } from '../../../src/store/userStore';
+import { useAuthStore } from '../../../src/store/authStore';
 import { useUIStore } from '../../../src/store/uiStore';
 import { generateId } from '../../../src/utils/helpers';
 import type {
@@ -114,6 +115,7 @@ interface DebateEndPayload {
 }
 
 const SOCKET_URL = process.env.EXPO_PUBLIC_SOCKET_URL || process.env.EXPO_PUBLIC_WS_URL || 'http://localhost:3000';
+const SOCKET_NS = '/ws';
 
 export default function LiveDebateScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -220,75 +222,66 @@ export default function LiveDebateScreen() {
   useEffect(() => {
     if (!id) return;
 
-    const token = apiClient.get?.toString(); // token is auto-attached
-    const socket = io(SOCKET_URL, {
+    const token = useAuthStore.getState().token;
+    const socket = io(`${SOCKET_URL}${SOCKET_NS}`, {
       transports: ['websocket'],
+      auth: token ? { token } : undefined,
       query: { debateId: id },
     });
 
     socketRef.current = socket;
 
     socket.on('connect', () => {
-      // Join debate room
-      socket.emit('join_debate', { debateId: id });
+      console.log('[WS] Connected to /ws namespace, socket.id:', socket.id);
+      // Join debate room — match server @SubscribeMessage('debate:join')
+      socket.emit('debate:join', { debateId: id });
     });
 
-    // --- Agent turn (streaming) ---
-    socket.on('turn', (payload: TurnPayload) => {
-      if (payload.streaming) {
-        // Start streaming
-        setStreaming(true);
-        setStreamingText(payload.message);
-        updateSessionState({ phase: 'agent_turn', activeAgent: payload.agent });
-      } else {
-        // Final message — stop streaming
-        setStreaming(false);
-        setStreamingText('');
-
-        addTurn({
-          id: generateId(),
-          role: 'agent',
-          agentName: payload.agent,
-          message: payload.message,
-          type: payload.type,
-          strength: payload.strength,
-          clash: payload.clash,
-          timestamp: Date.now(),
-        });
-
-        updateSessionState({
-          phase: 'user_turn',
-          activeAgent: null,
-          turn: useDebateStore.getState().sessionState.turn + 1,
-        });
-
-        if (payload.clash) {
-          showOverlay('clash');
-          setTimeout(() => hideOverlay(), 800);
-        }
-      }
+    socket.on('connect_error', (err) => {
+      console.error('[WS] Connection error:', err.message);
     });
 
-    // --- Turn stream chunk ---
-    socket.on('turn_chunk', (payload: { agent: string; chunk: string }) => {
+    // --- State (initial state after join) ---
+    socket.on('debate:state', (payload: DebateStateResponse) => {
+      console.log('[WS] debate:state received');
+      // Could sync state if needed — already loaded via REST
+    });
+
+    // --- Error ---
+    socket.on('debate:error', (payload: { message: string }) => {
+      console.error('[WS] debate:error:', payload.message);
+      setError(payload.message);
+    });
+
+    // --- Agent speaking (telegraph) ---
+    socket.on('debate:agent:speaking', (payload: { name: string; emotion: string }) => {
+      console.log('[WS] debate:agent:speaking:', payload.name);
+      setStreaming(true);
+      setStreamingText('');
+      updateSessionState({ phase: 'agent_turn', activeAgent: payload.name });
+    });
+
+    // --- Agent message chunk (streaming) ---
+    socket.on('debate:agent:message', (payload: { agentName: string; chunk: string; index: number }) => {
       setStreaming(true);
       setStreamingText((prev) => prev + payload.chunk);
-      updateSessionState({ phase: 'agent_turn', activeAgent: payload.agent });
+      updateSessionState({ phase: 'agent_turn', activeAgent: payload.agentName });
     });
 
-    // --- Turn end (streaming complete) ---
-    socket.on('turn_end', (payload: TurnPayload) => {
+    // --- Agent done speaking ---
+    socket.on('debate:agent:done', (payload: { agentName: string; message: string }) => {
+      console.log('[WS] debate:agent:done:', payload.agentName);
       setStreaming(false);
       setStreamingText('');
 
       addTurn({
         id: generateId(),
         role: 'agent',
-        agentName: payload.agent,
+        agentName: payload.agentName,
         message: payload.message,
-        type: payload.type,
-        strength: payload.strength,
-        clash: payload.clash,
+        type: 'normal',
+        strength: 'medium',
+        clash: false,
         timestamp: Date.now(),
       });
 
@@ -297,31 +290,43 @@ export default function LiveDebateScreen() {
         activeAgent: null,
         turn: useDebateStore.getState().sessionState.turn + 1,
       });
-
-      if (payload.clash) {
-        showOverlay('clash');
-        setTimeout(() => hideOverlay(), 800);
-      }
     });
 
     // --- Tension update ---
-    socket.on('tension_update', (payload: TensionPayload) => {
-      const agent = useDebateStore.getState().agents.find((a) => a.name === payload.agent);
+    socket.on('debate:tension', (payload: { agentName: string; tension: number; mode: string }) => {
+      const agent = useDebateStore.getState().agents.find((a) => a.name === payload.agentName);
       if (agent) {
         updateAgentState(agent.id, { tension: payload.tension });
       }
     });
 
     // --- Alignment update ---
-    socket.on('alignment_update', (payload: AlignmentPayload) => {
-      const agent = useDebateStore.getState().agents.find((a) => a.name === payload.agent);
+    socket.on('debate:alignment', (payload: { agentName: string; alignment: number; mode: string }) => {
+      const agent = useDebateStore.getState().agents.find((a) => a.name === payload.agentName);
       if (agent) {
-        updateAgentState(agent.id, { alignment: payload.alignment, mode: payload.mode });
+        updateAgentState(agent.id, {
+          alignment: payload.alignment,
+          mode: payload.mode as AgentState['mode'],
+        });
       }
     });
 
-    // --- Auto attack ---
-    socket.on('auto_attack', (payload: { agent: string; message: string; effects: string[] }) => {
+    // --- Clash event ---
+    socket.on('debate:clash', (payload: { agentName: string; tension: number }) => {
+      console.log('[WS] debate:clash from', payload.agentName);
+      showOverlay('clash');
+      setTimeout(() => hideOverlay(), 800);
+    });
+
+    // --- Auto attack telegraph ---
+    socket.on('debate:auto_attack:telegraph', (payload: { agent: string; message: string }) => {
+      console.log('[WS] debate:auto_attack:telegraph from', payload.agent);
+      showOverlay('auto_attack');
+    });
+
+    // --- Auto attack impact ---
+    socket.on('debate:auto_attack:impact', (payload: { agent: string; message: string; effects: string[] }) => {
+      console.log('[WS] debate:auto_attack:impact from', payload.agent);
       showOverlay('auto_attack');
       setTimeout(() => hideOverlay(), 5000);
 
@@ -337,8 +342,27 @@ export default function LiveDebateScreen() {
       });
     });
 
+    // --- Coalition ---
+    socket.on('debate:coalition', (payload: { agents: string[]; message: string }) => {
+      console.log('[WS] debate:coalition from', payload.agents);
+      showOverlay('coalition');
+      setTimeout(() => hideOverlay(), 5000);
+
+      addTurn({
+        id: generateId(),
+        role: 'agent',
+        agentName: payload.agents.join(' + '),
+        message: payload.message,
+        type: 'attack',
+        strength: 'critical',
+        clash: true,
+        timestamp: Date.now(),
+      });
+    });
+
     // --- Debate end ---
-    socket.on('debate_end', (payload: DebateEndPayload) => {
+    socket.on('debate:end', (payload: DebateEndPayload) => {
+      console.log('[WS] debate:end received');
       const result: DebateResult = {
         logic: payload.logic,
         defense: payload.defense,
@@ -388,10 +412,10 @@ export default function LiveDebateScreen() {
 
     inputRef.current?.blur();
 
-    // Emit to WebSocket
-    socketRef.current?.emit('user_message', {
+    // Emit to WebSocket — match server @SubscribeMessage('debate:message')
+    socketRef.current?.emit('debate:message', {
       debateId: id,
-      message: text,
+      text,
     });
 
     updateSessionState({ phase: 'agent_turn' });
@@ -412,9 +436,9 @@ export default function LiveDebateScreen() {
         timestamp: Date.now(),
       });
 
-      socketRef.current?.emit('user_action', {
+      socketRef.current?.emit('debate:action', {
         debateId: id,
-        action: 'walk_out',
+        action: { type: 'walk_out' },
       });
 
       endDebate({
@@ -444,9 +468,9 @@ export default function LiveDebateScreen() {
       timestamp: Date.now(),
     });
 
-    socketRef.current?.emit('user_action', {
+    socketRef.current?.emit('debate:action', {
       debateId: id,
-      action,
+      action: { type: action },
     });
 
     updateSessionState({ phase: 'agent_turn' });

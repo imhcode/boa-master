@@ -83,6 +83,12 @@ export interface TurnResult {
   message?: string;               // LLM-generated message
 }
 
+/** Chunks yielded by processUserMessageStream */
+export type StreamChunk =
+  | { type: 'meta'; agent: AgentState }
+  | { type: 'text'; chunk: string; agentName: string }
+  | { type: 'done'; result: TurnResult };
+
 export type EngineEvent =
   | { type: 'tension_update'; agentId: string; old: number; new: number; state: TensionState }
   | { type: 'alignment_update'; agentId: string; old: number; new: number; state: AlignmentState }

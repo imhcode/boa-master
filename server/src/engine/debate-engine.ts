@@ -15,7 +15,7 @@ import type {
   Turn,
 } from '../types/debate.types';
 
-import type { EngineConfig, TurnResult, EngineEvent, TurnContext, ActionEvent } from './types';
+import type { EngineConfig, TurnResult, EngineEvent, TurnContext, ActionEvent, StreamChunk } from './types';
 import { DEFAULT_ENGINE_CONFIG, TensionEventType, AlignmentEventType, generateId } from './types';
 
 import { createInitialState, applyEvent, shouldEndDebate, getState, getActiveAgents } from './state';
@@ -300,6 +300,176 @@ export class DebateEngine {
       session: this.state.session,
       events: [...(result.events ?? []), ...specialEvents],
       message: agentResponse.message,
+    };
+  }
+
+  // ── Process User Message (Streaming Variant) ──
+
+  /**
+   * Streaming variant of processUserMessage.
+   * Yields StreamChunk events: first a 'meta' chunk with agent info,
+   * then 'text' chunks as LLM tokens arrive, finally a 'done' chunk
+   * with the full TurnResult including state updates.
+   */
+  async *processUserMessageStream(
+    text: string,
+    typingSpeed?: number,
+    action?: 'counter' | 'defend' | 'calm' | 'walk_out',
+    targetAgentId?: string,
+  ): AsyncGenerator<StreamChunk> {
+    if (!this.state) throw new Error('Engine not initialized');
+
+    // 1-7: Same as processUserMessage (pre-compute state, select agent)
+    this.messages.push({ role: 'user', message: text });
+
+    const metrics = {
+      typingSpeed: typingSpeed ?? 0,
+      hesitations: 0,
+      corrections: 0,
+      timeSinceLastAction: Date.now() - this.state.user.lastInputAt,
+    };
+
+    let eventType: ActionEvent['type'];
+    let messageStrength: 'strong' | 'weak' | 'none' = 'none';
+
+    if (action === 'walk_out') {
+      eventType = 'walk_out';
+    } else if (action === 'counter') {
+      eventType = 'counter';
+    } else if (action === 'defend') {
+      eventType = 'defend';
+    } else if (action === 'calm') {
+      eventType = 'calm';
+    } else {
+      eventType = 'message';
+      messageStrength = text.length > 100 ? 'strong' : text.length > 30 ? 'none' : 'weak';
+    }
+
+    const context: TurnContext = {
+      mentions: this.extractMentions(text),
+      currentMessage: text,
+    };
+
+    const targetId = targetAgentId ?? this.state.agents[0]?.id;
+    const event: ActionEvent = {
+      type: eventType,
+      targetAgent: targetId,
+      messageStrength,
+      metrics,
+      context,
+    };
+
+    const stateResult = applyEvent(this.state, event, this.engineConfig);
+    this.state = stateResult.state;
+
+    // walk_out → end immediately
+    if (eventType === 'walk_out') {
+      const endCheck = shouldEndDebate(this.state, this.engineConfig);
+      yield {
+        type: 'done',
+        result: {
+          type: 'ended',
+          agents: this.state.agents,
+          user: this.state.user,
+          session: this.state.session,
+          events: [...(stateResult.events ?? []), ...(endCheck.ended ? [{ type: 'phase_change' as const, old: this.state.session.phase, new: 'end' as const }] : [])],
+        },
+      };
+      return;
+    }
+
+    // Select next agent
+    const activeAgents = getActiveAgents(this.state.agents);
+    const nextAgent = calculateNextTurn(
+      activeAgents,
+      this.state.session.activeAgent,
+      this.state.mode,
+      context,
+      this.engineConfig,
+    );
+
+    if (!nextAgent) {
+      yield {
+        type: 'done',
+        result: {
+          type: 'ended',
+          agents: this.state.agents,
+          user: this.state.user,
+          session: this.state.session,
+          events: stateResult.events,
+        },
+      };
+      return;
+    }
+
+    // Emit meta: agent info before streaming starts
+    yield {
+      type: 'meta',
+      agent: nextAgent,
+    };
+
+    // Stream LLM response
+    const persona = this.personaMap.get(nextAgent.name);
+    if (!persona) throw new Error(`Persona config not found for: ${nextAgent.name}`);
+
+    const promptContext: PromptContext = {
+      session: this.state.session,
+      user: this.state.user,
+      agents: this.state.agents,
+      topic: this.state.topic,
+      mode: this.state.mode,
+      lastMessages: this.messages,
+      isPremium: this.isPremium,
+    };
+
+    const systemPrompt = buildSystemPrompt(persona, promptContext, this.engineConfig);
+    const turnPrompt = buildTurnPrompt(persona, promptContext);
+
+    let fullMessage = '';
+    const stream = this.llm.generateStreamRaw(turnPrompt, systemPrompt);
+    for await (const chunk of stream) {
+      fullMessage += chunk;
+      yield {
+        type: 'text',
+        chunk,
+        agentName: nextAgent.name,
+      };
+    }
+
+    // Parse the full LLM response
+    const parsed = parseLLMResponse(fullMessage);
+
+    // Record agent message
+    this.messages.push({
+      role: 'agent',
+      name: nextAgent.name,
+      message: parsed.message,
+    });
+
+    // Update state after agent turn
+    this.updateAfterAgentTurn(nextAgent, { ...parsed, raw: fullMessage });
+
+    // Check special events + end conditions
+    const specialEvents = this.checkSpecialEvents();
+    const endCheck = shouldEndDebate(this.state, this.engineConfig);
+
+    let resultType: TurnResult['type'] = 'normal';
+    if (endCheck.ended) resultType = 'ended';
+    else if (specialEvents.some(e => e.type === 'coalition')) resultType = 'coalition';
+    else if (specialEvents.some(e => e.type === 'auto_attack' || e.type === 'auto_attack_telegraph')) resultType = 'auto_attack';
+    else if (specialEvents.some(e => e.type === 'last_stand')) resultType = 'last_stand';
+
+    yield {
+      type: 'done',
+      result: {
+        type: resultType,
+        agent: nextAgent,
+        agents: this.state.agents,
+        user: this.state.user,
+        session: this.state.session,
+        events: [...(stateResult.events ?? []), ...specialEvents],
+        message: parsed.message,
+      },
     };
   }
 

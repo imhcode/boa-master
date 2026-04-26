@@ -40,9 +40,21 @@ export default function SplashScreen() {
         const token = await AsyncStorage.getItem('auth_token');
 
         if (token) {
-          // Has session — skip everything, go straight to main
+          // Hydrate auth store so AuthGuard sees isAuthenticated=true
+          try {
+            await useAuthStore.getState().hydrate();
+          } catch {
+            // hydrate() handles its own error cleanup
+          }
+
           await AsyncStorage.setItem(ONBOARDING_KEY, 'true');
-          router.replace('/(main)/debate');
+
+          // Re-check: did hydration succeed?
+          if (useAuthStore.getState().isAuthenticated) {
+            router.replace('/(main)/debate');
+          } else {
+            router.replace('/(auth)/login');
+          }
         } else {
           const hasSeenOnboarding = await AsyncStorage.getItem(ONBOARDING_KEY);
           if (!hasSeenOnboarding) {

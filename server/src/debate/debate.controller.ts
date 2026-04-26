@@ -10,6 +10,7 @@ import {
   DefaultValuePipe,
 } from '@nestjs/common';
 import { Request } from 'express';
+import { Public } from '../auth/public.decorator';
 import { DebateService, StartDebateBody, ActionBody } from './debate.service';
 
 @Controller('debate')
@@ -60,6 +61,7 @@ export class DebateController {
    * Get debate state (for reconnect or polling).
    * GET /debate/:id
    */
+  @Public()
   @Get(':id')
   async getOne(@Param('id') id: string) {
     return this.debateService.getDebate(id);
@@ -69,6 +71,7 @@ export class DebateController {
    * Get debate result with scores (only for finished debates).
    * GET /debate/:id/result
    */
+  @Public()
   @Get(':id/result')
   async getResult(@Param('id') id: string) {
     return this.debateService.getResult(id);

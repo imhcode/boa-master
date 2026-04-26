@@ -7,9 +7,10 @@ import {
   MessageBody,
   ConnectedSocket,
 } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
-import { DebateService } from '../debate/debate.service';
+import { JwtService } from '@nestjs/jwt';
+import { Server, Socket } from 'socket.io';
+import { DebateService, ActionBody } from '../debate/debate.service';
 
 // ── Payload Types ───────────────────────────────────────────────────
 
@@ -56,7 +57,10 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
   private readonly socketDebateMap = new Map<string, string>();
   private readonly typingTimers = new Map<string, NodeJS.Timeout>();
 
-  constructor(private readonly debateService: DebateService) {}
+  constructor(
+    private readonly debateService: DebateService,
+    private readonly jwtService: JwtService,
+  ) {}
 
   // ── Lifecycle ────────────────────────────────────────────────────
 
@@ -128,23 +132,15 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
     this.clearTypingTimer(client.id);
 
     try {
-      const userId = this.getUserId(client);
+      const userId = await this.getUserId(client);
       const { debateId } = payload;
 
       this.server.to(debateId).emit('debate:typing', { debateId, isTyping: false });
 
-      const result: Record<string, any> = await this.debateService.processAction(debateId, userId, {
+      await this.streamAgentResponse(debateId, userId, {
         type: 'counter',
         message: payload.text,
-      });
-
-      await this.emitAgentResponse(debateId, result);
-      this.emitStateUpdates(debateId, result);
-      this.emitSpecialEvents(debateId, result.events);
-
-      if (result.ended) {
-        this.server.to(debateId).emit('debate:end', result.result);
-      }
+      }, client);
     } catch (err) {
       client.emit('debate:error', {
         message: err instanceof Error ? err.message : 'Failed to process message',
@@ -171,21 +167,13 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
     }
 
     try {
-      const userId = this.getUserId(client);
+      const userId = await this.getUserId(client);
       const { debateId } = payload;
 
-      const result: Record<string, any> = await this.debateService.processAction(debateId, userId, {
+      await this.streamAgentResponse(debateId, userId, {
         type: payload.action.type,
         targetAgent: payload.action.targetAgent,
-      });
-
-      await this.emitAgentResponse(debateId, result);
-      this.emitStateUpdates(debateId, result);
-      this.emitSpecialEvents(debateId, result.events);
-
-      if (result.ended) {
-        this.server.to(debateId).emit('debate:end', result.result);
-      }
+      }, client);
     } catch (err) {
       client.emit('debate:error', {
         message: err instanceof Error ? err.message : 'Failed to process action',
@@ -213,7 +201,56 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
     }, 3000));
   }
 
-  // ── Private: Stream Agent Response (chunked) ────────────────────
+  // ── Private: Stream Agent Response (true LLM streaming) ─────────
+
+  private async streamAgentResponse(
+    debateId: string,
+    userId: string,
+    dto: ActionBody,
+    client: Socket,
+  ): Promise<void> {
+    const stream = this.debateService.processActionStream(debateId, userId, dto);
+    let accumulated = '';
+    let agentName = '';
+
+    for await (const chunk of stream) {
+      if (chunk.type === 'meta') {
+        // Agent is about to speak
+        agentName = chunk.agent?.name ?? 'Agent';
+        this.server.to(debateId).emit('debate:agent:speaking', {
+          name: agentName,
+          emotion: chunk.agent?.mode ?? 'neutral',
+        });
+      } else if (chunk.type === 'text') {
+        // Real LLM chunk — emit immediately
+        accumulated += chunk.chunk;
+        this.server.to(debateId).emit('debate:agent:message', {
+          debateId,
+          agentName,
+          chunk: chunk.chunk,
+          index: accumulated.length - chunk.chunk.length,
+        });
+      } else if (chunk.type === 'done') {
+        const result = chunk.result;
+        // Signal done
+        this.server.to(debateId).emit('debate:agent:done', {
+          debateId,
+          agentName,
+          message: accumulated,
+        });
+
+        // Emit state updates
+        this.emitStateUpdates(debateId, result);
+        this.emitSpecialEvents(debateId, result.events);
+
+        if (result.ended) {
+          this.server.to(debateId).emit('debate:end', result.result);
+        }
+      }
+    }
+  }
+
+  // ── Private: Stream Agent Response (chunked, legacy fallback) ───
 
   private async emitAgentResponse(
     debateId: string,
@@ -324,10 +361,22 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
 
   // ── Helpers ──────────────────────────────────────────────────────
 
-  private getUserId(client: Socket): string {
+  private async getUserId(client: Socket): Promise<string> {
     const auth = client.handshake.auth as Record<string, unknown> | undefined;
+    const token = auth?.token as string | undefined;
+
+    if (token) {
+      try {
+        const payload = await this.jwtService.verifyAsync<{ sub: string }>(token);
+        return payload.sub;
+      } catch {
+        this.logger.warn('Invalid JWT token in WebSocket handshake');
+      }
+    }
+
+    // Fallback: query param (for testing without auth)
     const query = client.handshake.query;
-    return (auth?.userId as string) ?? (query.userId as string) ?? 'anonymous';
+    return (query.userId as string) ?? 'anonymous';
   }
 
   private clearTypingTimer(socketId: string): void {

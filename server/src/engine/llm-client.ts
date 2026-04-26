@@ -35,6 +35,7 @@ export class LLMError extends Error {
 export interface LLMClient {
   generate(prompt: string, systemPrompt: string): Promise<string>;
   generateStream(prompt: string, systemPrompt: string): AsyncGenerator<string>;
+  generateStreamRaw(prompt: string, systemPrompt: string): AsyncGenerator<string>;
 }
 
 // ── OpenRouter Request Types ──
@@ -131,6 +132,14 @@ class GLMClient implements LLMClient {
       true,
       models[models.length - 1],
     );
+  }
+
+  /**
+   * True streaming — same as generateStream for the base client.
+   * The ResilientLLMClient adds fallback logic on top of this.
+   */
+  async *generateStreamRaw(prompt: string, systemPrompt: string): AsyncGenerator<string> {
+    yield* this.generateStream(prompt, systemPrompt);
   }
 
   // ── Private: Non-streaming call ──

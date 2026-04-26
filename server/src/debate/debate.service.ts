@@ -11,6 +11,7 @@ import { DebateEngine, DebateEngineConfig } from '../engine/debate-engine';
 import type { LLMConfig } from '../engine/llm-client';
 import type { DebateMode } from '../types/debate.types';
 import type { TurnResult } from '../engine/types';
+import type { StreamChunk } from '../engine/types';
 import { scoreTurn, calculateFinalScore, calculateDebateResult, type TurnScore } from '../engine/scoring';
 
 // ─── Types ──────────────────────────────────────────────────────────
@@ -356,6 +357,152 @@ export class DebateService {
       ...this.mapTurnResult(result),
       ended: false,
     };
+  }
+
+  // ── Process Action (Streaming) ─────────────────────────────────
+
+  /**
+   * Streaming variant of processAction.
+   * Yields StreamChunk events: meta → text* → done.
+   * DB saves happen internally when 'done' is yielded.
+   */
+  async *processActionStream(
+    id: string,
+    userId: string,
+    dto: ActionBody,
+  ): AsyncGenerator<StreamChunk & { ended?: boolean; result?: any }> {
+    const active = this.activeDebates.get(id);
+    if (!active) {
+      throw new NotFoundException('Active debate not found. It may have ended.');
+    }
+    if (active.userId !== userId) {
+      throw new BadRequestException('You are not part of this debate');
+    }
+
+    const validActions = ['counter', 'defend', 'calm', 'walk_out'];
+    if (!dto.type || !validActions.includes(dto.type)) {
+      throw new BadRequestException(`Invalid action. Must be one of: ${validActions.join(', ')}`);
+    }
+
+    let text = dto.message ?? '';
+    if (!text) {
+      switch (dto.type) {
+        case 'counter': text = '*counter-attack*'; break;
+        case 'defend': text = '*defending position*'; break;
+        case 'calm': text = '*calming down*'; break;
+        case 'walk_out': text = ''; break;
+      }
+    }
+
+    const agentsBefore = active.engine.getAgents();
+    const userBefore = active.engine.getUserState();
+
+    // Stream from engine
+    const stream = active.engine.processUserMessageStream(
+      text,
+      undefined,
+      dto.type,
+      dto.targetAgent,
+    );
+
+    let finalResult: TurnResult | null = null;
+
+    for await (const chunk of stream) {
+      if (chunk.type === 'done') {
+        finalResult = chunk.result;
+
+        // Track turn score
+        const turnScore = scoreTurn(
+          userBefore?.lastArgumentStrength ?? 'none',
+          dto.type,
+          true,
+          false,
+        );
+        active.turnScores.push(turnScore);
+
+        // Track special events
+        if (finalResult.events) {
+          for (const event of finalResult.events) {
+            if (event.type === 'auto_attack') active.survivedAutoAttacks++;
+            if (event.type === 'last_stand') {
+              const data = event.data as unknown as Record<string, unknown>;
+              if (data?.phase === 'dust' && dto.type === 'counter') {
+                active.counteredLastStand = true;
+              }
+            }
+          }
+        }
+
+        // Track losing state
+        const opponentsBefore = agentsBefore.filter(a => a.mode === 'opponent').length;
+        const alliesBefore = agentsBefore.filter(a => a.mode === 'ally').length;
+        if (opponentsBefore > alliesBefore && !active.wasLosing) {
+          active.wasLosing = true;
+        }
+
+        // Save turn to DB
+        const turnNumber = active.engine.getSessionState()?.turn ?? 0;
+        const turnEntity = this.turnRepo.create({
+          debate_id: id,
+          agent_id: finalResult.agent?.id ?? null,
+          turn_number: turnNumber,
+          content: finalResult.message ?? '',
+          turn_type: finalResult.type === 'auto_attack' ? 'auto_attack'
+            : finalResult.type === 'last_stand' ? 'last_stand'
+            : 'user',
+          tension_before: userBefore?.hr ?? 80,
+          tension_after: finalResult.user?.hr ?? 80,
+          alignment_snapshot: (finalResult.agents ?? []).reduce(
+            (acc, a) => ({ ...acc, [a.name]: a.alignment }),
+            {} as Record<string, number>,
+          ),
+          metadata: {
+            action: dto.type,
+            targetType: finalResult.type,
+            events: finalResult.events?.map(e => e.type) ?? [],
+          },
+        });
+        await this.turnRepo.save(turnEntity);
+
+        // Update debate turn counter
+        await this.debateRepo.update(id, { current_turn: turnNumber });
+
+        // Update agent states in DB
+        const updatedAgents = finalResult.agents ?? (finalResult.agent ? [finalResult.agent] : []);
+        for (const agent of updatedAgents) {
+          await this.agentRepo.update(
+            { debate_id: id, name: agent.name },
+            {
+              tension: agent.tension,
+              alignment: agent.alignment,
+              trust: agent.trust,
+              role: agent.mode === 'ally' ? 'ally' as const : 'opponent' as const,
+              is_defeated: agent.mode === 'ally',
+              state_snapshot: { ...agent },
+            },
+          );
+        }
+
+        // Handle debate end
+        let ended = false;
+        let debateResult = null;
+        if (finalResult.type === 'ended') {
+          debateResult = await this.endDebate(id, userId);
+          ended = true;
+        }
+
+        yield {
+          type: 'done',
+          result: {
+            ...this.mapTurnResult(finalResult),
+            ended,
+            result: debateResult,
+          },
+        };
+      } else {
+        yield chunk;
+      }
+    }
   }
 
   // ── Get Debate Result ────────────────────────────────────────────
