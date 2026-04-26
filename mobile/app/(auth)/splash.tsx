@@ -38,20 +38,20 @@ export default function SplashScreen() {
     const timer = setTimeout(async () => {
       try {
         const token = await AsyncStorage.getItem('auth_token');
-        const hasSeenOnboarding = await AsyncStorage.getItem(ONBOARDING_KEY);
 
         if (token) {
-          // Has token — try to validate, go to main
+          // Has session — skip everything, go straight to main
+          await AsyncStorage.setItem(ONBOARDING_KEY, 'true');
           router.replace('/(main)/debate');
-        } else if (!hasSeenOnboarding) {
-          // First time — show onboarding
-          router.replace('/(onboarding)');
         } else {
-          // Returning user, not logged in
-          router.replace('/(auth)/login');
+          const hasSeenOnboarding = await AsyncStorage.getItem(ONBOARDING_KEY);
+          if (!hasSeenOnboarding) {
+            router.replace('/(onboarding)');
+          } else {
+            router.replace('/(auth)/login');
+          }
         }
       } catch {
-        // Fallback — go to login
         router.replace('/(auth)/login');
       }
     }, 1500);
