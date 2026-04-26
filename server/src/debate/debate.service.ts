@@ -35,6 +35,7 @@ export class StartDebateBody {
   idea!: string;
   agents!: string[];
   mode?: '1v1' | 'multi';
+  language?: 'id' | 'en';
 }
 
 export class ActionBody {
@@ -89,7 +90,7 @@ export class DebateService {
     const engine = new DebateEngine(engineConfig);
 
     const mode: DebateMode = dto.mode === 'multi' ? 'multi' : '1v1';
-    engine.init(dto.agents, dto.idea, '', mode, false);
+    engine.init(dto.agents, dto.idea, '', mode, false, dto.language ?? 'id');
 
     // Save to DB
     const debateEntity = this.debateRepo.create({

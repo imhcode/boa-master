@@ -34,7 +34,7 @@ function SettingToggle({
 
 export default function ProfileScreen() {
   const { xp, totalDebates, achievements, userState } = useUserStore();
-  const { soundEnabled, hapticEnabled, toggleSound, toggleHaptic } = useUIStore();
+  const { soundEnabled, hapticEnabled, language, toggleSound, toggleHaptic, setLanguage } = useUIStore();
   const { user, isAuthenticated, logout } = useAuthStore();
 
   const displayName = isAuthenticated && user ? user.displayName : 'Guest User';
@@ -134,6 +134,44 @@ export default function ProfileScreen() {
           value={hapticEnabled}
           onToggle={toggleHaptic}
         />
+        {/* Language Picker */}
+        <View style={styles.settingRow}>
+          <Text style={styles.settingLabel}>Bahasa Agent</Text>
+          <View style={styles.languageButtons}>
+            <Pressable
+              style={[
+                styles.languageButton,
+                language === 'id' && styles.languageButtonActive,
+              ]}
+              onPress={() => setLanguage('id')}
+            >
+              <Text
+                style={[
+                  styles.languageButtonText,
+                  language === 'id' && styles.languageButtonTextActive,
+                ]}
+              >
+                Indonesia
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[
+                styles.languageButton,
+                language === 'en' && styles.languageButtonActive,
+              ]}
+              onPress={() => setLanguage('en')}
+            >
+              <Text
+                style={[
+                  styles.languageButtonText,
+                  language === 'en' && styles.languageButtonTextActive,
+                ]}
+              >
+                English
+              </Text>
+            </Pressable>
+          </View>
+        </View>
       </View>
 
       {/* Rate Limit Info */}
@@ -362,5 +400,28 @@ const styles = StyleSheet.create({
     fontSize: Typography.fontSize.lg,
     fontWeight: Typography.fontWeight.semibold as '600',
     color: Colors.error,
+  },
+  languageButtons: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+  },
+  languageButton: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  languageButtonActive: {
+    backgroundColor: Colors.accent.primary,
+    borderColor: Colors.accent.primary,
+  },
+  languageButtonText: {
+    fontSize: Typography.fontSize.sm,
+    color: Colors.text.secondary,
+  },
+  languageButtonTextActive: {
+    color: '#fff',
+    fontWeight: Typography.fontWeight.semibold as '600',
   },
 });

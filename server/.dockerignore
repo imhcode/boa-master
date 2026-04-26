@@ -1,0 +1,5 @@
+.git
+*.md
+coverage
+.hermes
+e2e-*.js

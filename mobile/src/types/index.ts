@@ -112,6 +112,7 @@ export interface UserState {
 // --- UI Types ---
 
 export type Theme = 'dark' | 'light';
+export type Language = 'id' | 'en';
 
 export type OverlayType =
   | 'none'
@@ -129,6 +130,7 @@ export type UserAction = 'counter' | 'defend' | 'calm' | 'walk_out';
 export interface StartDebateRequest {
   idea: string;
   agents: string[];
+  language?: Language;
 }
 
 export interface StartDebateResponse {

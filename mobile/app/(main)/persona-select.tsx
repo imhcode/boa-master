@@ -28,6 +28,7 @@ import { PERSONAS, type PersonaConfig } from '../../src/data/personas';
 import PersonaCard from '../../src/components/PersonaCard';
 import DifficultyBadge from '../../src/components/DifficultyBadge';
 import { apiClient } from '../../src/utils/api';
+import { useUIStore } from '../../src/store/uiStore';
 
 // --- Filter tabs ---
 
@@ -69,6 +70,7 @@ function matchesSearch(persona: PersonaConfig, query: string): boolean {
 // --- Main Screen ---
 
 export default function PersonaSelectScreen() {
+  const language = useUIStore((s) => s.language);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -107,6 +109,7 @@ export default function PersonaSelectScreen() {
       const { data } = await apiClient.post<{ id: string; idea: string }>('/debate/start', {
         idea,
         agents: selectedKeys,
+        language,
       });
 
       router.push(`/(main)/debate/${data.id}`);

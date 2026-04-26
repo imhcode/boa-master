@@ -37,6 +37,7 @@ export interface PromptContext {
   lastMessages: MessageHistoryItem[];
   respondingTo?: string; // name of who the agent is responding to
   isPremium: boolean;
+  language: 'id' | 'en';
 }
 
 // ── Build System Prompt ──
@@ -70,9 +71,16 @@ export function buildSystemPrompt(
 
   const tensionInstructions = getTensionBehavior(tensionState, persona);
 
+  const languageInstruction = context.language === 'id'
+    ? `## Language\n- IMPORTANT: You MUST respond in Bahasa Indonesia.\n- All your messages, critiques, questions, and reactions must be in Bahasa Indonesia.\n- Do NOT mix languages — respond entirely in Bahasa Indonesia.`
+    : `## Language\n- IMPORTANT: You MUST respond in English.\n- All your messages, critiques, questions, and reactions must be in English.\n- Do NOT mix languages — respond entirely in English.`;
+
   const parts = [
     // Identity
     `You are ${persona.name}. ${persona.title}.\n${persona.system_prompt}`,
+
+    // Language instruction (placed high for strong compliance)
+    languageInstruction,
 
     // Debate context
     `\n## Current Debate`,
@@ -146,6 +154,10 @@ export function buildTurnPrompt(
       ? '\nYou are ENGAGED. Be more direct and assertive than usual.'
       : '';
 
+  const languageReinforce = context.language === 'id'
+    ? `\nREMINDER: Respond in Bahasa Indonesia. Your JSON "message" field must be in Bahasa Indonesia.`
+    : `\nREMINDER: Respond in English. Your JSON "message" field must be in English.`;
+
   return [
     `## Recent Conversation`,
     historyBlock,
@@ -154,6 +166,7 @@ export function buildTurnPrompt(
     `\nUser's heart rate: ${user.hr} (${user.hrState})`,
     `\n## Your Task`,
     `Respond to the conversation as ${persona.name}. Follow the rules from your system prompt.`,
+    languageReinforce,
     `Output your response as JSON:`,
     `{ "message": "your response here", "emotion": "frustrated|amused|curious|impressed|skeptical|angry|calm|excited|disappointed|neutral", "targets": ["name of agents you are addressing (empty array if addressing user only)"], "argumentStrength": "strong|medium|weak" }`,
   ].join('\n');
@@ -187,10 +200,15 @@ export function buildAutoAttackPrompt(
 
   const flavor = attackFlavors[attackType] ?? attackFlavors.reality_check;
 
+  const languageNote = context.language === 'id'
+    ? `\nLanguage: Respond in Bahasa Indonesia. Your "message" field must be in Bahasa Indonesia.`
+    : `\nLanguage: Respond in English. Your "message" field must be in English.`;
+
   return [
     `You are ${persona.name}. This is your AUTO ATTACK — a rare, devastating moment.`,
     `Attack type: ${attackType.toUpperCase()}`,
     flavor,
+    languageNote,
     `\n## Context`,
     historyBlock,
     `\nUser's heart rate: ${user.hr} (${user.hrState})`,
@@ -235,11 +253,16 @@ export function buildLastStandPrompt(
 
   const flavor = standFlavors[standType] ?? standFlavors.broken_trust_rant;
 
+  const languageNote = context.language === 'id'
+    ? `\nLanguage: Respond in Bahasa Indonesia. Your "message" field must be in Bahasa Indonesia.`
+    : `\nLanguage: Respond in English. Your "message" field must be in English.`;
+
   return [
     `You are ${persona.name}. This is your LAST STAND — the most dramatic moment in the debate.`,
     `Stand type: ${standType.toUpperCase()}`,
     flavor,
     allyBlock,
+    languageNote,
     `\n## Context`,
     historyBlock,
     `\nUser's heart rate: ${user.hr} (${user.hrState})`,

@@ -77,6 +77,7 @@ export class DebateEngine {
   private turnHistory: Turn[] = [];
   private personaMap: Map<string, PersonaConfig> = new Map();
   private isPremium: boolean = false;
+  private language: 'id' | 'en' = 'id';
 
   constructor(config: DebateEngineConfig) {
     this.engineConfig = config.engine ?? DEFAULT_ENGINE_CONFIG;
@@ -94,8 +95,10 @@ export class DebateEngine {
     userPosition: string = '',
     mode: DebateMode = '1v1',
     isPremium: boolean = false,
+    language: 'id' | 'en' = 'id',
   ): void {
     this.isPremium = isPremium;
+    this.language = language;
 
     // Resolve personas
     const resolvedPersonas = personaIds.map(id => {
@@ -420,6 +423,7 @@ export class DebateEngine {
       mode: this.state.mode,
       lastMessages: this.messages,
       isPremium: this.isPremium,
+      language: this.language,
     };
 
     const systemPrompt = buildSystemPrompt(persona, promptContext, this.engineConfig);
@@ -562,6 +566,7 @@ export class DebateEngine {
       mode: this.state.mode,
       lastMessages: this.messages,
       isPremium: this.isPremium,
+      language: this.language,
     };
 
     const systemPrompt = buildSystemPrompt(persona, context, this.engineConfig);
@@ -595,6 +600,7 @@ export class DebateEngine {
       mode: this.state.mode,
       lastMessages: this.messages,
       isPremium: this.isPremium,
+      language: this.language,
     };
 
     const systemPrompt = buildSystemPrompt(persona, context, this.engineConfig);
@@ -622,6 +628,7 @@ export class DebateEngine {
       mode: this.state.mode,
       lastMessages: this.messages,
       isPremium: this.isPremium,
+      language: this.language,
     };
 
     const systemPrompt = buildSystemPrompt(persona, context, this.engineConfig);
