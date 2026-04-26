@@ -5,10 +5,11 @@ import {
   Body,
   Param,
   Query,
-  Headers,
+  Req,
   ParseIntPipe,
   DefaultValuePipe,
 } from '@nestjs/common';
+import { Request } from 'express';
 import { DebateService, StartDebateBody, ActionBody } from './debate.service';
 
 @Controller('debate')
@@ -21,10 +22,11 @@ export class DebateController {
    */
   @Post('start')
   async start(
-    @Headers('x-user-id') userId: string,
+    @Req() req: Request,
     @Body() dto: StartDebateBody,
   ) {
-    return this.debateService.startDebate(userId ?? 'guest', dto);
+    const userId = (req.user as any).id;
+    return this.debateService.startDebate(userId, dto);
   }
 
   /**
@@ -34,11 +36,12 @@ export class DebateController {
    */
   @Get('history')
   async history(
-    @Headers('x-user-id') userId: string,
+    @Req() req: Request,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
   ) {
-    return this.debateService.getHistory(userId ?? 'guest', page, limit);
+    const userId = (req.user as any).id;
+    return this.debateService.getHistory(userId, page, limit);
   }
 
   /**
@@ -78,9 +81,10 @@ export class DebateController {
   @Post(':id/action')
   async action(
     @Param('id') id: string,
-    @Headers('x-user-id') userId: string,
+    @Req() req: Request,
     @Body() dto: ActionBody,
   ) {
-    return this.debateService.processAction(id, userId ?? 'guest', dto);
+    const userId = (req.user as any).id;
+    return this.debateService.processAction(id, userId, dto);
   }
 }

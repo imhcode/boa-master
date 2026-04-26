@@ -1,16 +1,20 @@
 // ============================================================
 // BY ONE AYO -- Splash Screen
 // Animated splash with logo text + tagline
-// Displays for ~1.5s then navigates onward
+// Displays for ~1.5s then routes: auth → onboarding, main, or login
 // ============================================================
 
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import Colors from '../../src/theme/colors';
 import Spacing from '../../src/theme/spacing';
 import Typography from '../../src/theme/typography';
+import { useAuthStore } from '../../src/store/authStore';
+
+const ONBOARDING_KEY = 'has_seen_onboarding';
 
 export default function SplashScreen() {
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -31,9 +35,25 @@ export default function SplashScreen() {
       }),
     ]).start();
 
-    const timer = setTimeout(() => {
-      // Navigate to onboarding or main
-      router.replace('/(onboarding)');
+    const timer = setTimeout(async () => {
+      try {
+        const token = await AsyncStorage.getItem('auth_token');
+        const hasSeenOnboarding = await AsyncStorage.getItem(ONBOARDING_KEY);
+
+        if (token) {
+          // Has token — try to validate, go to main
+          router.replace('/(main)/debate');
+        } else if (!hasSeenOnboarding) {
+          // First time — show onboarding
+          router.replace('/(onboarding)');
+        } else {
+          // Returning user, not logged in
+          router.replace('/(auth)/login');
+        }
+      } catch {
+        // Fallback — go to login
+        router.replace('/(auth)/login');
+      }
     }, 1500);
 
     return () => clearTimeout(timer);

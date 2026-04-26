@@ -1,7 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ExecutionContext } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
-import { ExecutionContext } from '@nestjs/common';
 
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
@@ -15,6 +14,16 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       context.getHandler(),
     );
     if (isPublic) return true;
+
+    // Skip JWT guard for WebSocket connections — auth is handled via handshake token
+    const contextType = context.getType();
+    if (contextType === 'ws') return true;
+
+    // Skip for Socket.IO handshake endpoints (NestJS routes these as HTTP)
+    const request = context.switchToHttp().getRequest();
+    const path = request?.url ?? '';
+    if (path.includes('/socket.io/')) return true;
+
     return super.canActivate(context);
   }
 }

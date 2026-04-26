@@ -9,6 +9,8 @@ import {
 import { Debate } from './debate.entity';
 import { Score } from './score.entity';
 
+export type AuthProvider = 'guest' | 'email' | 'google';
+
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
@@ -17,11 +19,29 @@ export class User {
   @Column({ type: 'varchar', length: 255, unique: true, nullable: true })
   email: string | null;
 
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  password_hash: string | null;
+
   @Column({ type: 'varchar', length: 100 })
   display_name: string;
 
   @Column({ type: 'varchar', length: 500, nullable: true })
   avatar_url: string | null;
+
+  @Column({ type: 'varchar', length: 255, unique: true, nullable: true })
+  google_id: string | null;
+
+  @Column({ type: 'boolean', default: false })
+  is_verified: boolean;
+
+  @Column({ type: 'varchar', length: 20, default: 'guest' })
+  auth_provider: AuthProvider;
+
+  @Column({ type: 'varchar', length: 6, nullable: true })
+  verification_pin: string | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  verification_pin_expires_at: Date | null;
 
   @Column({ type: 'boolean', default: true })
   is_guest: boolean;

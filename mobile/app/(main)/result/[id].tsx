@@ -127,7 +127,7 @@ export default function ResultScreen() {
   }, []);
 
   const handleBackHome = useCallback(() => {
-    router.replace('/(main)');
+    router.replace('/(main)/debate');
   }, []);
 
   // --- Not found ---

@@ -75,7 +75,7 @@ export default function useDebateSocket({ debateId, events }: UseDebateSocketOpt
 
   // --- Connect ---
   useEffect(() => {
-    const socket = io(`${SOCKET_URL}/debate`, {
+    const socket = io(`${SOCKET_URL}/ws`, {
       transports: ['websocket'],
       autoConnect: true,
       reconnection: true,

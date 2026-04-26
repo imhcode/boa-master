@@ -16,6 +16,7 @@ import {
   View,
   ViewToken,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import Colors from '../../src/theme/colors';
 import Spacing from '../../src/theme/spacing';
@@ -84,16 +85,22 @@ export default function OnboardingScreen() {
 
   const isLastPage = currentPage === PAGES.length - 1;
 
+  async function markOnboardingSeen() {
+    await AsyncStorage.setItem('has_seen_onboarding', 'true');
+  }
+
   function handleNext() {
     if (isLastPage) {
-      router.replace('/(main)');
+      markOnboardingSeen();
+      router.replace('/(auth)/login');
     } else {
       flatListRef.current?.scrollToIndex({ index: currentPage + 1 });
     }
   }
 
   function handleSkip() {
-    router.replace('/(main)');
+    markOnboardingSeen();
+    router.replace('/(auth)/login');
   }
 
   return (

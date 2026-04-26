@@ -46,7 +46,7 @@ interface TypingPayload {
     origin: process.env.CORS_ORIGIN === '*' ? true : process.env.CORS_ORIGIN?.split(','),
     credentials: true,
   },
-  namespace: '/debate',
+  namespace: '/ws',
 })
 export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()

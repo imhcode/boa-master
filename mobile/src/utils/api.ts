@@ -130,6 +130,13 @@ async function request<T = unknown>(
         } catch {
           // Ignore storage errors
         }
+        // Trigger auth store logout (accessible outside React via getState)
+        try {
+          const { useAuthStore } = require('../store/authStore');
+          useAuthStore.getState().logout();
+        } catch {
+          // Ignore if store not available
+        }
         throw new ApiError(401, 'Unauthorized — please log in again', false);
       }
 

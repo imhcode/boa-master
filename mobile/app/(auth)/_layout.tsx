@@ -1,24 +1,22 @@
 // ============================================================
-// BY ONE AYO -- Auth Layout
-// Stack navigator for authentication flow (login, register, splash)
+// BY ONE AYO — Auth Layout
+// Stack navigator for authentication screens
 // ============================================================
 
 import { Stack } from 'expo-router';
-
-import Colors from '../../src/theme/colors';
 
 export default function AuthLayout() {
   return (
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: Colors.background.primary },
-        animation: 'fade',
+        animation: 'slide_from_right',
       }}
     >
       <Stack.Screen name="splash" />
       <Stack.Screen name="login" />
       <Stack.Screen name="register" />
+      <Stack.Screen name="verify-pin" />
     </Stack>
   );
 }

@@ -171,7 +171,7 @@ export default function useResilientSocket({ debateId, events }: UseResilientSoc
     mountedRef.current = true;
     retryCountRef.current = 0;
 
-    const socket = io(`${SOCKET_URL}/debate`, {
+    const socket = io(`${SOCKET_URL}/ws`, {
       transports: ['websocket'],
       autoConnect: true,
       reconnection: false, // We handle reconnection ourselves

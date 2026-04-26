@@ -83,7 +83,7 @@ export const useDebateStore = create<DebateStoreState>((set) => ({
   scores: null,
   isLoading: false,
   error: null,
-  isConnected: false,
+  isConnected: true,
 
   addMessage: (message) =>
     set((state) => ({

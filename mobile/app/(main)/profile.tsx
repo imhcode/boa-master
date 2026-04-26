@@ -1,8 +1,9 @@
 // ============================================================
 // BY ONE AYO -- Profile Screen
-// User info, XP, achievements, and settings
+// User info, XP, achievements, settings, and account management
 // ============================================================
 
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Colors from '../../src/theme/colors';
@@ -10,6 +11,7 @@ import Spacing from '../../src/theme/spacing';
 import Typography from '../../src/theme/typography';
 import { useUserStore } from '../../src/store/userStore';
 import { useUIStore } from '../../src/store/uiStore';
+import { useAuthStore } from '../../src/store/authStore';
 
 function SettingToggle({
   label,
@@ -33,6 +35,21 @@ function SettingToggle({
 export default function ProfileScreen() {
   const { xp, totalDebates, achievements, userState } = useUserStore();
   const { soundEnabled, hapticEnabled, toggleSound, toggleHaptic } = useUIStore();
+  const { user, isAuthenticated, logout } = useAuthStore();
+
+  const displayName = isAuthenticated && user ? user.displayName : 'Guest User';
+  const userEmail = isAuthenticated && user ? user.email : null;
+  const isGuest = isAuthenticated && user ? user.isGuest : true;
+
+  const handleSignOut = async () => {
+    await logout();
+    router.replace('/(auth)/login');
+  };
+
+  const handleLinkAccount = () => {
+    // Navigate to login where guest can link email or Google
+    router.push('/(auth)/login');
+  };
 
   return (
     <View style={styles.container}>
@@ -41,10 +58,20 @@ export default function ProfileScreen() {
         <View style={styles.avatar}>
           <Text style={styles.avatarEmoji}>👤</Text>
         </View>
-        <Text style={styles.username}>Guest User</Text>
-        <Text style={styles.plan}>
-          {userState.isPremium ? 'Premium' : 'Free Plan'}
-        </Text>
+        <Text style={styles.username}>{displayName}</Text>
+        {userEmail ? (
+          <Text style={styles.userEmail}>{userEmail}</Text>
+        ) : null}
+        <View style={styles.badgeRow}>
+          {isGuest && (
+            <View style={[styles.badge, styles.guestBadge]}>
+              <Text style={styles.badgeText}>Guest</Text>
+            </View>
+          )}
+          <Text style={styles.plan}>
+            {userState.isPremium ? 'Premium' : 'Free Plan'}
+          </Text>
+        </View>
       </View>
 
       {/* Stats */}
@@ -62,6 +89,21 @@ export default function ProfileScreen() {
           <Text style={styles.statLabel}>Badges</Text>
         </View>
       </View>
+
+      {/* Link Account (guest only) */}
+      {isGuest && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Account</Text>
+          <Pressable style={styles.linkAccountButton} onPress={handleLinkAccount}>
+            <Text style={styles.linkAccountText}>
+              🔗 Link Email or Google Account
+            </Text>
+            <Text style={styles.linkAccountSubtext}>
+              Save your debates and progress permanently
+            </Text>
+          </Pressable>
+        </View>
+      )}
 
       {/* Achievements */}
       <Text style={styles.sectionTitle}>Achievements</Text>
@@ -105,6 +147,11 @@ export default function ProfileScreen() {
           </Pressable>
         </View>
       )}
+
+      {/* Sign Out */}
+      <Pressable style={styles.signOutButton} onPress={handleSignOut}>
+        <Text style={styles.signOutText}>Sign Out</Text>
+      </Pressable>
     </View>
   );
 }
@@ -139,10 +186,35 @@ const styles = StyleSheet.create({
     fontWeight: Typography.fontWeight.bold as '700',
     color: Colors.text.primary,
   },
+  userEmail: {
+    fontSize: Typography.fontSize.sm,
+    color: Colors.text.muted,
+    marginTop: Spacing.xs,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  badge: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: 12,
+  },
+  guestBadge: {
+    backgroundColor: Colors.surface.elevated,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  badgeText: {
+    fontSize: Typography.fontSize.xs,
+    fontWeight: Typography.fontWeight.medium as '500',
+    color: Colors.text.secondary,
+  },
   plan: {
     fontSize: Typography.fontSize.md,
     color: Colors.accent.secondary,
-    marginTop: Spacing.xs,
   },
   statsRow: {
     flexDirection: 'row',
@@ -170,11 +242,31 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
+  section: {
+    marginBottom: Spacing.xl,
+  },
   sectionTitle: {
     fontSize: Typography.fontSize.lg,
     fontWeight: Typography.fontWeight.semibold as '600',
     color: Colors.text.primary,
     marginBottom: Spacing.sm,
+  },
+  linkAccountButton: {
+    backgroundColor: Colors.surface.elevated,
+    borderRadius: 12,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.accent.primary,
+  },
+  linkAccountText: {
+    fontSize: Typography.fontSize.lg,
+    fontWeight: Typography.fontWeight.semibold as '600',
+    color: Colors.text.primary,
+  },
+  linkAccountSubtext: {
+    fontSize: Typography.fontSize.sm,
+    color: Colors.text.secondary,
+    marginTop: Spacing.xs,
   },
   achievementList: {
     marginBottom: Spacing.xl,
@@ -255,5 +347,20 @@ const styles = StyleSheet.create({
     fontSize: Typography.fontSize.md,
     fontWeight: Typography.fontWeight.semibold as '600',
     color: Colors.text.primary,
+  },
+  signOutButton: {
+    backgroundColor: Colors.surface.default,
+    borderRadius: 12,
+    paddingVertical: Spacing.md,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.error,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.xxl,
+  },
+  signOutText: {
+    fontSize: Typography.fontSize.lg,
+    fontWeight: Typography.fontWeight.semibold as '600',
+    color: Colors.error,
   },
 });

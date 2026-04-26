@@ -205,9 +205,8 @@ class SocketManager {
   /** Get auth token from storage */
   private async getToken(): Promise<string | undefined> {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const SecureStore = require('expo-secure-store');
-      return await SecureStore.getItemAsync('auth_token');
+      const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+      return await AsyncStorage.getItem('auth_token');
     } catch {
       return undefined;
     }

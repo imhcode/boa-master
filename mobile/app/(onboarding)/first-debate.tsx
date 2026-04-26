@@ -29,7 +29,7 @@ export default function FirstDebateScreen() {
 
   function handleStartDebate() {
     if (!idea.trim()) return;
-    router.replace('/(main)');
+    router.replace('/(main)/debate');
   }
 
   return (

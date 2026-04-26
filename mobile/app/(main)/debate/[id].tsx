@@ -429,7 +429,7 @@ export default function LiveDebateScreen() {
         highlights: ['You walked out of the debate'],
       });
 
-      router.replace('/(main)');
+      router.replace('/(main)/debate');
       return;
     }
 
@@ -525,7 +525,7 @@ export default function LiveDebateScreen() {
           <Text style={styles.emptyDescription}>{error}</Text>
           <Pressable
             style={styles.backButton}
-            onPress={() => router.replace('/(main)')}
+            onPress={() => router.replace('/(main)/debate')}
           >
             <Text style={styles.backButtonText}>Back to Home</Text>
           </Pressable>
@@ -546,7 +546,7 @@ export default function LiveDebateScreen() {
           </Text>
           <Pressable
             style={styles.backButton}
-            onPress={() => router.replace('/(main)')}
+            onPress={() => router.replace('/(main)/debate')}
           >
             <Text style={styles.backButtonText}>Back to Home</Text>
           </Pressable>
