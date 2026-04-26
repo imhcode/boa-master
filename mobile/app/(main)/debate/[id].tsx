@@ -27,6 +27,7 @@ import { apiClient } from '../../../src/utils/api';
 import { useDebateStore } from '../../../src/store/debateStore';
 import { useUserStore } from '../../../src/store/userStore';
 import { useUIStore } from '../../../src/store/uiStore';
+import { generateId } from '../../../src/utils/helpers';
 import type {
   AgentState,
   DebateMessage,
@@ -187,7 +188,7 @@ export default function LiveDebateScreen() {
           aggressiveness: a.aggressiveness,
           patience: a.patience,
           influence_power: a.influence_power,
-          style: a.style as AgentState['style'],
+          style: a.style as 'strategic' | 'aggressive' | 'calm' | 'analytical' | 'emotional',
         })));
 
         // Replay existing turns
@@ -245,7 +246,7 @@ export default function LiveDebateScreen() {
         setStreamingText('');
 
         addTurn({
-          id: crypto.randomUUID(),
+          id: generateId(),
           role: 'agent',
           agentName: payload.agent,
           message: payload.message,
@@ -281,7 +282,7 @@ export default function LiveDebateScreen() {
       setStreamingText('');
 
       addTurn({
-        id: crypto.randomUUID(),
+        id: generateId(),
         role: 'agent',
         agentName: payload.agent,
         message: payload.message,
@@ -325,7 +326,7 @@ export default function LiveDebateScreen() {
       setTimeout(() => hideOverlay(), 5000);
 
       addTurn({
-        id: crypto.randomUUID(),
+        id: generateId(),
         role: 'agent',
         agentName: payload.agent,
         message: payload.message,
@@ -376,7 +377,7 @@ export default function LiveDebateScreen() {
     setInputText('');
 
     addTurn({
-      id: crypto.randomUUID(),
+      id: generateId(),
       role: 'user',
       message: text,
       type: 'normal',
@@ -402,7 +403,7 @@ export default function LiveDebateScreen() {
 
     if (action === 'walk_out') {
       addTurn({
-        id: crypto.randomUUID(),
+        id: generateId(),
         role: 'user',
         message: 'walked out',
         type: 'walk_out',
@@ -434,7 +435,7 @@ export default function LiveDebateScreen() {
     }
 
     addTurn({
-      id: crypto.randomUUID(),
+      id: generateId(),
       role: 'user',
       message: `[${action}]`,
       type: action,
