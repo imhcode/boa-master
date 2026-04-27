@@ -236,7 +236,8 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
         this.server.to(debateId).emit('debate:agent:done', {
           debateId,
           agentName,
-          message: accumulated,
+          // Prefer parsed message from engine (clean message only)
+          message: result?.message ?? accumulated,
         });
 
         // Emit state updates

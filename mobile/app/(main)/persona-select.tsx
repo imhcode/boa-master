@@ -42,7 +42,7 @@ const FILTER_TABS: { key: FilterTab; label: string }[] = [
   { key: 'premium', label: 'Premium' },
 ];
 
-const MAX_AGENTS = 4;
+const MAX_AGENTS = 3;
 
 // --- Filter logic ---
 
@@ -220,6 +220,7 @@ export default function PersonaSelectScreen() {
         keyExtractor={(item) => item.key}
         columnWrapperStyle={styles.row}
         contentContainerStyle={styles.grid}
+        style={styles.flexList}
         renderItem={({ item }) => (
           <PersonaCard
             persona={item}
@@ -418,11 +419,10 @@ const styles = StyleSheet.create({
   },
 
   // Footer
+  flexList: {
+    flex: 1,
+  },
   footer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: Colors.background.primary,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,

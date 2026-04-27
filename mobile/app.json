@@ -23,8 +23,14 @@
         "backgroundColor": "#0a0a0f"
       },
       "edgeToEdgeEnabled": true,
+      "softwareKeyboardLayoutMode": "pan",
       "predictiveBackGestureEnabled": false,
-      "userInterfaceStyle": "dark"
+      "userInterfaceStyle": "dark",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ],
+      "package": "com.laradinus.bya"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -34,6 +40,12 @@
       "expo-av",
       "expo-web-browser",
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "b8958342-01b5-4424-9c92-c897c1e265f3"
+      }
+    }
   }
 }

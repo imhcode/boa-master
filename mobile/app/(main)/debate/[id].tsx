@@ -18,6 +18,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { io, Socket } from 'socket.io-client';
 
 import Colors from '../../../src/theme/colors';
@@ -134,6 +135,7 @@ export default function LiveDebateScreen() {
   } = useDebateStore();
   const { userState } = useUserStore();
   const { showOverlay, hideOverlay } = useUIStore();
+  const insets = useSafeAreaInsets();
 
   const [inputText, setInputText] = useState('');
   const [streamingText, setStreamingText] = useState('');
@@ -584,7 +586,7 @@ export default function LiveDebateScreen() {
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={0}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? -insets.top : 0}
     >
       {/* Header */}
       <DebateHeader

@@ -4,7 +4,7 @@
 // ============================================================
 
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import Colors from '../../src/theme/colors';
 import Spacing from '../../src/theme/spacing';
@@ -15,7 +15,7 @@ export default function DebateScreen() {
   const { totalDebates, xp } = useUserStore();
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>BY ONE AYO</Text>
@@ -66,14 +66,21 @@ export default function DebateScreen() {
           <Text style={styles.quickActionEmoji}>👥</Text>
           <Text style={styles.quickActionText}>Multi-Agent</Text>
         </Pressable>
+        <Pressable style={styles.quickAction}>
+          <Text style={styles.quickActionEmoji}>🎯</Text>
+          <Text style={styles.quickActionText}>Player vs Player</Text>
+        </Pressable>
+        <Pressable style={styles.quickAction}>
+          <Text style={styles.quickActionEmoji}>👥</Text>
+          <Text style={styles.quickActionText}>Brainstorming Idea</Text>
+        </Pressable>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     backgroundColor: Colors.background.primary,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.xl,
@@ -154,10 +161,11 @@ const styles = StyleSheet.create({
   },
   quickActions: {
     flexDirection: 'row',
-    gap: Spacing.sm,
+    flexWrap: 'wrap',
+    gap: Spacing.lg,
   },
   quickAction: {
-    flex: 1,
+    width: '46%',
     backgroundColor: Colors.surface.default,
     borderRadius: 12,
     padding: Spacing.md,
@@ -172,5 +180,6 @@ const styles = StyleSheet.create({
   quickActionText: {
     fontSize: Typography.fontSize.sm,
     color: Colors.text.secondary,
+    textAlign: 'center',
   },
 });

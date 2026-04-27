@@ -200,9 +200,9 @@ class GLMClient implements LLMClient {
 
     const data = await response.json();
 
-    // GLM models return content in reasoning_content when using reasoning mode
+    // Only use content — reasoning_content is internal chain-of-thought, not for user display
     const message = data?.choices?.[0]?.message;
-    const content = message?.content || message?.reasoning_content;
+    const content = message?.content;
     if (typeof content !== 'string' || content.trim().length === 0) {
       throw new LLMError('No content in response', 'EMPTY_RESPONSE', true, model);
     }
@@ -286,7 +286,8 @@ class GLMClient implements LLMClient {
           try {
             const json = JSON.parse(trimmed.slice(6));
             const delta = json?.choices?.[0]?.delta;
-            const chunk = delta?.content || delta?.reasoning_content;
+            // Only yield content — skip reasoning_content (internal thinking)
+            const chunk = delta?.content;
             if (typeof chunk === 'string' && chunk.length > 0) {
               yield chunk;
             }

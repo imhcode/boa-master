@@ -431,17 +431,25 @@ export class DebateEngine {
 
     let fullMessage = '';
     const stream = this.llm.generateStreamRaw(turnPrompt, systemPrompt);
+
+    // Buffer all LLM tokens silently — don't stream raw JSON/reasoning to client
     for await (const chunk of stream) {
       fullMessage += chunk;
+    }
+
+    // Parse the JSON response to extract clean message
+    const parsed = parseLLMResponse(fullMessage);
+
+    // Stream only the clean message field to client (simulated streaming)
+    const messageText = parsed.message;
+    const chunkSize = 4;
+    for (let i = 0; i < messageText.length; i += chunkSize) {
       yield {
-        type: 'text',
-        chunk,
+        type: 'text' as const,
+        chunk: messageText.slice(i, i + chunkSize),
         agentName: nextAgent.name,
       };
     }
-
-    // Parse the full LLM response
-    const parsed = parseLLMResponse(fullMessage);
 
     // Record agent message
     this.messages.push({
