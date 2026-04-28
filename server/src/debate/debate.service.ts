@@ -571,25 +571,92 @@ export class DebateService {
     const scoreMap = new Map(scores.map(s => [s.debate_id, s]));
 
     return {
-      debates: debates.map(d => ({
-        id: d.id,
-        topic: d.topic,
-        mode: d.mode,
-        status: d.status,
-        currentTurn: d.current_turn,
-        maxTurns: d.max_turns,
-        startedAt: d.started_at,
-        finishedAt: d.finished_at,
-        agents: d.agents.map(a => ({
-          id: a.id,
-          name: a.name,
-          mode: a.role,
-        })),
-        score: scoreMap.get(d.id) ? {
-          total: scoreMap.get(d.id)!.total_score,
-          xp: scoreMap.get(d.id)!.xp_gained,
-        } : null,
-      })),
+      debates: debates.map(d => {
+        const s = scoreMap.get(d.id);
+        return {
+          id: d.id,
+          topic: d.topic,
+          mode: d.mode,
+          status: d.status,
+          currentTurn: d.current_turn,
+          maxTurns: d.max_turns,
+          startedAt: d.started_at,
+          finishedAt: d.finished_at,
+          agents: d.agents.map(a => ({
+            id: a.id,
+            name: a.name,
+            mode: a.role,
+            alignment: a.alignment,
+          })),
+          score: s ? {
+            logic: s.logic_score,
+            defense: s.defense_score,
+            consistency: s.consistency_score,
+            total: s.total_score,
+            xp: s.xp_gained,
+            badges: s.badges,
+            insights: s.insights,
+          } : null,
+        };
+      }),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  // ── Get Public History (Guest) ────────────────────────────────────
+
+  async getPublicHistory(deviceId: string, page = 1, limit = 20) {
+    const skip = (page - 1) * limit;
+
+    const [debates, total] = await this.debateRepo.findAndCount({
+      where: { device_id: deviceId },
+      order: { started_at: 'DESC' },
+      skip,
+      take: Math.min(limit, 50),
+      relations: ['agents'],
+    });
+
+    const debateIds = debates.map(d => d.id);
+    const scores = debateIds.length > 0
+      ? await this.scoreRepo.find({ where: { debate_id: In(debateIds) } })
+      : [];
+
+    const scoreMap = new Map(scores.map(s => [s.debate_id, s]));
+
+    return {
+      debates: debates.map(d => {
+        const s = scoreMap.get(d.id);
+        return {
+          id: d.id,
+          topic: d.topic,
+          mode: d.mode,
+          status: d.status,
+          currentTurn: d.current_turn,
+          maxTurns: d.max_turns,
+          startedAt: d.started_at,
+          finishedAt: d.finished_at,
+          agents: d.agents.map(a => ({
+            id: a.id,
+            name: a.name,
+            mode: a.role,
+            alignment: a.alignment,
+          })),
+          score: s ? {
+            logic: s.logic_score,
+            defense: s.defense_score,
+            consistency: s.consistency_score,
+            total: s.total_score,
+            xp: s.xp_gained,
+            badges: s.badges,
+            insights: s.insights,
+          } : null,
+        };
+      }),
       pagination: {
         page,
         limit,

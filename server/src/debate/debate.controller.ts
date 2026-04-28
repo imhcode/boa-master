@@ -58,6 +58,23 @@ export class DebateController {
   }
 
   /**
+   * Get public history (for guest users without auth).
+   * GET /debate/history/public?device_id=xxx&page=1&limit=20
+   */
+  @Public()
+  @Get('history/public')
+  async publicHistory(
+    @Query('device_id') deviceId: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
+  ) {
+    if (!deviceId) {
+      return { debates: [], pagination: { page, limit, total: 0, totalPages: 0 } };
+    }
+    return this.debateService.getPublicHistory(deviceId, page, limit);
+  }
+
+  /**
    * Get debate state (for reconnect or polling).
    * GET /debate/:id
    */

@@ -92,10 +92,13 @@ CMS support: tambah/edit persona tanpa redeploy.
 ```json
 {
   "role": "Skeptic",
-  "message": "Tidak ada validasi market",
+  "message": "@CEO that's short-sighted. The market is evolving.",
   "type": "attack",
   "strength": "high",
-  "clash": true
+  "clash": true,
+  "mentions": ["CEO"],
+  "replyTo": "ceo-previous-message-id",
+  "intent": "counter_agent"
 }
 ```
 
@@ -301,6 +304,7 @@ Logo + tagline: "Train your thinking through AI debate"
 - **1v1:** AI mulai → tanya klarifikasi
 - **Multi-Agent:** random weighted, jika di-mention → priority
 - **Skip Turn:** user bisa skip, AI lanjut
+- **Simultaneous (1v3+):** max 2 agents can think concurrently, staggered delivery 300-1500ms
 
 ---
 
@@ -334,6 +338,10 @@ tension_update   { "event": "tension_update" }
 alignment_update { "event": "alignment_update" }
 auto_attack      { "event": "auto_attack" }
 coalition        { "event": "coalition" }
+room_update      { "event": "room_update", "data": { "participants": [], "socialGraph": [] } }
+agent_thinking   { "event": "agent_thinking", "data": { "agents": ["Skeptic", "CEO"] } }
+agent_mention    { "event": "agent_mention", "data": { "source": "Skeptic", "target": "CEO", "message": "..." } }
+clash_agents     { "event": "clash_agents", "data": { "agent1": "Skeptic", "agent2": "CEO", "topic": "..." } }
 ```
 
 ---
@@ -386,6 +394,35 @@ coalition        { "event": "coalition" }
 | defense   | int    |
 | consistency | int  |
 | xp        | int    |
+
+### room_relations
+```sql
+-- Social relations between room participants
+CREATE TABLE room_relations (
+  debate_id UUID REFERENCES debates(id),
+  source_agent_id UUID REFERENCES agents(id),
+  target_agent_id UUID REFERENCES agents(id),  -- NULL for user
+  relation_type VARCHAR(20),  -- 'ally', 'neutral', 'opponent'
+  strength INT DEFAULT 0,     -- -100 to +100
+  updated_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE(debate_id, source_agent_id, target_agent_id)
+);
+```
+
+### room_events
+```sql
+-- Room events log
+CREATE TABLE room_events (
+  id UUID DEFAULT gen_random_uuid(),
+  debate_id UUID REFERENCES debates(id),
+  turn INT,
+  event_type VARCHAR(30),  -- 'mention', 'reply', 'clash_agents', 'coalition_signal', etc.
+  source_agent_id UUID REFERENCES agents(id),
+  target_agent_id UUID REFERENCES agents(id),
+  metadata JSONB,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+```
 
 ---
 
@@ -586,6 +623,7 @@ Configurable via CMS:
 | Realtime   | WebSocket (Socket.IO / ws)  |
 | Database   | PostgreSQL                  |
 | AI         | LLM via OpenRouter          |
+| AI Orchestrator | Dirac AI (self-hosted) |
 | Monitoring | Sentry + PostHog            |
 
 ---
@@ -1135,6 +1173,18 @@ function processTurn(session, agents, user, input) {
     if (a.name !== agent.name) influenceAgent(agent, a);
   });
 
+  // 6b. Room awareness check
+  const roomResponse = await generateRoomAwareResponse(agent, session);
+  if (roomResponse.concurrentAgents.length > 0) {
+    // Launch concurrent generation for additional agents
+    const concurrentResults = await Promise.all(
+      roomResponse.concurrentAgents.map(a => generateAgentResponse(a, session))
+    );
+    // Post-process: collision resolution, mention linking
+    const processed = resolveCollisions([agent, ...concurrentResults], session);
+    return processed;
+  }
+
   // 7. check auto attack
   if (canAutoAttack(agent, Date.now())) {
     return triggerAutoAttack(agent, session);
@@ -1170,6 +1220,311 @@ if (noUserInput > 30s) autoContinue();
 | alignment opponent | ⚔️               |
 | auto attack        | 🌫 blur          |
 | HR high            | ❤️ merah         |
+
+---
+
+## 33. Dirac AI Orchestrator Layer
+
+> Self-hosted AI middleware for intelligent LLM routing, context management, and output validation.
+
+### Architecture
+
+Dirac AI runs as a self-hosted Docker container (port 8000) with an OpenAI-compatible API endpoint.
+
+**Adapter Pattern:**
+```typescript
+// DiracLLMClient implements LLMClient interface
+class DiracLLMClient implements LLMClient {
+  async generate(prompt: string, options: GenerateOptions): Promise<AgentResponse> {
+    // Route to Dirac API
+    const response = await fetch('http://dirac:8000/v1/chat/completions', { ... });
+    return validateAgentResponse(response);
+  }
+}
+```
+
+**Fallback Chain:** Dirac → ResilientLLMClient → direct OpenRouter
+
+### ComplexityRouter
+
+Auto-routes prompts based on complexity scoring:
+
+| Debate Phase | Model | Reason |
+|--------------|-------|--------|
+| Opening | gpt-4o-mini | Low complexity, simple questions |
+| Mid-game / Clash | gpt-4o | Complex arguments, counter-attacks |
+| Last Stand / Coalition | gpt-4o (best) | Maximum quality for dramatic moments |
+
+**Routing logic:**
+```typescript
+function routePrompt(prompt: Prompt, session: Session): ModelConfig {
+  if (session.phase === 'last_stand' || session.phase === 'coalition') {
+    return { model: 'gpt-4o', priority: 'high' };
+  }
+  if (session.turn > 6 || session.hasClash) {
+    return { model: 'gpt-4o', priority: 'medium' };
+  }
+  return { model: 'gpt-4o-mini', priority: 'low' };
+}
+```
+
+### Context Management Strategy
+
+**HybridStrategy:** Summarization + Sliding Window
+
+```typescript
+const contextConfig = {
+  strategy: 'hybrid',
+  maxTokens: 8000,
+  slidingWindow: 6,          // last 6 turns always in context
+  summarizeAfter: 10,         // summarize turns older than 10
+  compressThreshold: 0.7,     // compress when context > 70% of max
+};
+```
+
+### Output Validation
+
+Zod schema validation for every agent response:
+
+```typescript
+const AgentResponseSchema = z.object({
+  role: z.string(),
+  message: z.string().max(500),
+  type: z.enum(['attack', 'support', 'question', 'neutral', 'pivot']),
+  strength: z.enum(['low', 'medium', 'high', 'critical']),
+  clash: z.boolean(),
+  mentions: z.array(z.string()).optional(),
+  replyTo: z.string().optional(),
+  intent: z.enum(['support', 'attack', 'question', 'neutral', 'pivot', 'counter_agent']).optional(),
+});
+```
+
+### Config File
+
+`dirac-config.yaml`:
+```yaml
+router:
+  simple_model: gpt-4o-mini
+  complex_model: gpt-4o
+  clash_model: gpt-4o
+
+context:
+  strategy: hybrid
+  max_tokens: 8000
+  sliding_window: 6
+  summarize_after: 10
+
+validator:
+  schema: ./agent-response.schema.json
+  strict: true
+  retry_on_fail: true
+
+server:
+  port: 8000
+  host: 0.0.0.0
+```
+
+### New Files
+
+| File | Purpose |
+|------|---------|
+| `dirac-client.ts` | DiracLLMClient adapter (implements LLMClient) |
+| `dirac.module.ts` | NestJS module registration |
+| `dirac-config.yaml` | ComplexityRouter + ContextManager + Validator config |
+| `agent-response.schema.json` | Zod-compatible JSON schema for AgentResponse |
+
+---
+
+## 34. Room Awareness & Social Interaction
+
+> Fitur kunci yang membuat debat terasa hidup — agents saling aware dan bisa berinteraksi.
+
+### 34.1 Room Context
+
+Setiap agent di debate room menerima **room snapshot** sebagai bagian dari system prompt:
+
+```typescript
+type RoomContext = {
+  participants: Participant[];
+  socialGraph: SocialRelation[];
+  activeTopic: string;
+  recentEvents: RoomEvent[];
+};
+
+type Participant = {
+  id: string;
+  name: string;        // "Skeptic", "CEO", "User"
+  role: "user" | "agent";
+  mode: "ally" | "neutral" | "opponent";
+  tension: number;
+  isThinking: boolean;  // sedang generate response
+};
+
+type SocialRelation = {
+  source: string;       // agent name
+  target: string;       // agent name atau "user"
+  type: "ally" | "neutral" | "opponent";
+  strength: number;     // -100 to +100
+};
+
+type RoomEvent = {
+  type: "clash" | "ally_up" | "mention" | "coalition_forming" | "tension_spike";
+  agents: string[];
+  turn: number;
+};
+```
+
+### 34.2 Mention & Reply System
+
+Agents bisa **mention** agent lain atau **reply** ke message tertentu:
+
+```typescript
+type AgentMessage = {
+  role: string;
+  message: string;
+  replyTo?: string;          // message ID yang di-reply
+  mentions?: string[];       // ["Skeptic", "CEO"]
+  intent: "support" | "attack" | "question" | "neutral" | "pivot";
+  targets: string[];         // siapa yang dituju
+};
+```
+
+**Kapan agent mention/reply:**
+
+| Trigger | Behavior |
+|---------|----------|
+| Ally agent makes strong point | Mention ally → "I agree with @Skeptic on that" |
+| Opponent attacks ally | Reply to attack → defend ally |
+| User's argument is weak | Multiple opponents mention user simultaneously |
+| Coalition forming | Agents coordinate via mention chain |
+| Agent disagrees with agent | "@CEO that's short-sighted, here's why..." |
+
+### 34.3 Simultaneous Thinking (Parallel Agent Response)
+
+**Problem:** Di 1v3, kalau agent harus giliran satu-satu → terasa tidak realistik. Di debate asli, 2-3 orang bisa bereaksi bersamaan.
+
+**Solution: Concurrent Agent Resolution**
+
+```
+User submits message
+  ↓
+Backend processes (tension/alignment update)
+  ↓
+Agent Selection (who should respond?):
+  - Mentioned agents → priority respond
+  - High tension agents → likely to react
+  - Low tension allies → may stay silent
+  ↓
+Concurrent Generation (2 agents max simultaneously):
+  ┌─────────────────┐  ┌─────────────────┐
+  │ Agent A (Dirac) │  │ Agent B (Dirac) │
+  │ → cheap model   │  │ → cheap model   │
+  │ → validate      │  │ → validate      │
+  └────────┬────────┘  └────────┬────────┘
+           ↓                    ↓
+  ┌────────────────────────────────────────┐
+  │ Post-Processing (Collision Resolver)   │
+  │ - Check if responses conflict          │
+  │ - If clash: one attacks, one supports  │
+  │ - Deduplicate similar arguments        │
+  │ - Add mention/reply links              │
+  └────────────────────────────────────────┘
+           ↓
+  Render: Agent A message → 0.5s delay → Agent B message
+  (UI: staggered delivery, feels natural)
+```
+
+**Config:**
+```typescript
+type ConcurrentConfig = {
+  maxSimultaneous: 2;          // max 2 agents thinking at once
+  staggerDelay: [300, 1500];   // ms between concurrent messages
+  collisionResolution: true;    // deduplicate conflicting responses
+  mentionThreshold: 0.6;       // probability of mentioning another agent
+};
+```
+
+**UI Behavior:**
+- Multiple typing indicators: "Skeptic is thinking..." + "CEO is thinking..."
+- Messages arrive staggered (not instant) — 300-1500ms apart
+- If both mention same thing → merge into one message with "agreed"
+- If they clash → UI shows mini clash animation between agents
+
+### 34.4 Room Event Types
+
+| Event | Description | Trigger |
+|-------|-------------|---------|
+| `agent_mention` | Agent mentions another agent | "@Skeptic what do you think?" |
+| `agent_reply` | Agent replies to specific message | Reply arrow in UI |
+| `ally_forming` | Two agents starting to agree | Both alignment > 30 toward same target |
+| `clash_between_agents` | Two agents argue with each other | Mention + opposing intent |
+| `coalition_signal` | Agents coordinating against user | 2+ opponents mention user within 2 turns |
+| `silent_agreement` | Agent agrees without speaking | Ally alignment bumps but no message |
+| `intervention` | Agent interrupts another agent | High tension + aggressive persona |
+
+### 34.5 Social Graph Updates
+
+Room events update social graph in real-time:
+
+```typescript
+function updateSocialGraph(event: RoomEvent, graph: SocialRelation[]) {
+  switch (event.type) {
+    case "agent_mention":
+      // Positive mention → boost relation
+      if (event.intent === "support") {
+        boostRelation(event.source, event.target, +5);
+      }
+      // Negative mention (clash) → damage relation
+      if (event.intent === "attack") {
+        damageRelation(event.source, event.target, -8);
+      }
+      break;
+
+    case "ally_forming":
+      // Mutual ally boost
+      boostRelation(event.agents[0], event.agents[1], +10);
+      boostRelation(event.agents[1], event.agents[0], +10);
+      break;
+
+    case "coalition_signal":
+      // Opponents coordinate
+      event.agents.forEach(a => {
+        damageRelation(a, "user", -5);
+      });
+      break;
+  }
+}
+```
+
+### 34.6 Dirac Integration for Room Awareness
+
+Dirac context builder injects room snapshot ke setiap agent call:
+
+```yaml
+# dirac-config.yaml — room context injection
+context:
+  strategy: hybrid
+  max_tokens: 8000
+  room_awareness:
+    enabled: true
+    inject_participants: true
+    inject_social_graph: true
+    inject_recent_events: true
+    mention_probability: 0.6
+    reply_probability: 0.4
+```
+
+Setiap agent LLM call mendapat tambahan di context:
+
+```
+ROOM CONTEXT:
+- Participants: User (neutral), Skeptic (opponent, ⚔️🔥72), CEO (opponent, ⚔️🔥65), Supportive Friend (ally, 🤝🔥45)
+- Last event: Skeptic attacked User's market sizing argument
+- Social: Skeptic↔CEO share opponent alignment, Supportive Friend supports User
+
+You MAY mention other participants by name using @name.
+You MAY reply to specific arguments using [reply_to: agent_name].
+```
 
 ---
 

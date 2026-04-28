@@ -1,16 +1,18 @@
 // ============================================================
 // BY ONE AYO -- History Screen
 // Past debate sessions with results and replay
+// Fetches from server API with pagination & pull-to-refresh
 // ============================================================
 
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Colors from '../../src/theme/colors';
 import Spacing from '../../src/theme/spacing';
 import Typography from '../../src/theme/typography';
-import { useDebateStore } from '../../src/store/debateStore';
-import type { DebateSession } from '../../src/types';
+import { useHistory, type HistoryDebate } from '../../src/hooks/useHistory';
+
+// ─── Color Maps ─────────────────────────────────────────────
 
 const outcomeColors: Record<string, string> = {
   WIN: '#22c55e',
@@ -28,8 +30,11 @@ const gradeColors: Record<string, string> = {
   F: '#ef4444',
 };
 
-function formatDate(ts: number): string {
-  return new Date(ts).toLocaleDateString('en-US', {
+// ─── Helpers ────────────────────────────────────────────────
+
+function formatDate(iso: string | null): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
@@ -37,9 +42,9 @@ function formatDate(ts: number): string {
   });
 }
 
-function getGrade(result: DebateSession['result']): string {
-  if (!result) return '—';
-  const total = result.logic + result.defense + result.consistency;
+function getGrade(debate: HistoryDebate): string {
+  if (!debate.score) return '—';
+  const total = debate.score.logic + debate.score.defense + debate.score.consistency;
   if (total >= 90) return 'S';
   if (total >= 75) return 'A';
   if (total >= 60) return 'B';
@@ -48,8 +53,8 @@ function getGrade(result: DebateSession['result']): string {
   return 'F';
 }
 
-function getOutcome(debate: DebateSession): string {
-  if (!debate.result) return 'ENDED';
+function getOutcome(debate: HistoryDebate): string {
+  if (!debate.agents || debate.agents.length === 0) return 'ENDED';
   const hasNegative = debate.agents.some((a) => a.alignment < -50);
   const hasPositive = debate.agents.some((a) => a.alignment >= 50);
   if (hasPositive && !hasNegative) return 'WIN';
@@ -57,8 +62,19 @@ function getOutcome(debate: DebateSession): string {
   return 'STALEMATE';
 }
 
-function HistoryCard({ item }: { item: DebateSession }) {
-  const grade = getGrade(item.result);
+function getModeLabel(mode: string): string {
+  switch (mode) {
+    case '1v1': return '1v1';
+    case '1v2': return '1v2';
+    case '2v2': return '2v2';
+    default: return mode;
+  }
+}
+
+// ─── Components ─────────────────────────────────────────────
+
+function HistoryCard({ item }: { item: HistoryDebate }) {
+  const grade = getGrade(item);
   const outcome = getOutcome(item);
 
   return (
@@ -67,10 +83,13 @@ function HistoryCard({ item }: { item: DebateSession }) {
       onPress={() => router.push(`/(main)/replay/${item.id}`)}
     >
       <View style={styles.cardHeader}>
-        <View style={styles.outcomeBadge}>
-          <Text style={[styles.outcomeText, { color: outcomeColors[outcome] || '#6b7280' }]}>
-            {outcome}
-          </Text>
+        <View style={styles.cardHeaderLeft}>
+          <View style={styles.outcomeBadge}>
+            <Text style={[styles.outcomeText, { color: outcomeColors[outcome] || '#6b7280' }]}>
+              {outcome}
+            </Text>
+          </View>
+          <Text style={styles.modeBadge}>{getModeLabel(item.mode)}</Text>
         </View>
         <View style={[styles.gradeBadge, { borderColor: gradeColors[grade] || '#6b7280' }]}>
           <Text style={[styles.gradeText, { color: gradeColors[grade] || '#6b7280' }]}>
@@ -79,11 +98,11 @@ function HistoryCard({ item }: { item: DebateSession }) {
         </View>
       </View>
 
-      <Text style={styles.topic} numberOfLines={2}>{item.idea}</Text>
+      <Text style={styles.topic} numberOfLines={2}>{item.topic}</Text>
 
       <View style={styles.cardFooter}>
-        <Text style={styles.date}>{formatDate(item.createdAt)}</Text>
-        <Text style={styles.xp}>+{item.result?.xp ?? 0} XP</Text>
+        <Text style={styles.date}>{formatDate(item.startedAt)}</Text>
+        <Text style={styles.xp}>+{item.score?.xp ?? 0} XP</Text>
       </View>
 
       {item.agents && item.agents.length > 0 && (
@@ -98,46 +117,145 @@ function HistoryCard({ item }: { item: DebateSession }) {
           ))}
         </View>
       )}
+
+      {item.score && (
+        <View style={styles.scoreRow}>
+          <View style={styles.scoreItem}>
+            <Text style={styles.scoreLabel}>Logic</Text>
+            <Text style={styles.scoreValue}>{item.score.logic}</Text>
+          </View>
+          <View style={styles.scoreItem}>
+            <Text style={styles.scoreLabel}>Defense</Text>
+            <Text style={styles.scoreValue}>{item.score.defense}</Text>
+          </View>
+          <View style={styles.scoreItem}>
+            <Text style={styles.scoreLabel}>Consistency</Text>
+            <Text style={styles.scoreValue}>{item.score.consistency}</Text>
+          </View>
+          <View style={styles.scoreItem}>
+            <Text style={styles.scoreLabel}>Total</Text>
+            <Text style={[styles.scoreValue, styles.scoreTotal]}>{item.score.total}</Text>
+          </View>
+        </View>
+      )}
     </Pressable>
   );
 }
 
-export default function HistoryScreen() {
-  const { debates } = useDebateStore();
+function LoadMoreFooter({ loading }: { loading: boolean }) {
+  if (!loading) return null;
+  return (
+    <View style={styles.loadMoreContainer}>
+      <ActivityIndicator size="small" color={Colors.accent.primary} />
+      <Text style={styles.loadMoreText}>Loading more...</Text>
+    </View>
+  );
+}
 
-  if (debates.length === 0) {
+function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <View style={styles.errorContainer}>
+      <Text style={styles.errorEmoji}>⚠️</Text>
+      <Text style={styles.errorTitle}>Something went wrong</Text>
+      <Text style={styles.errorMessage}>{message}</Text>
+      <Pressable style={styles.retryButton} onPress={onRetry}>
+        <Text style={styles.retryButtonText}>Try Again</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function EmptyState() {
+  return (
+    <View style={styles.emptyState}>
+      <Text style={styles.emptyEmoji}>📝</Text>
+      <Text style={styles.emptyTitle}>No debates yet</Text>
+      <Text style={styles.emptyDescription}>
+        Your completed debates will appear here with scores and insights.
+      </Text>
+    </View>
+  );
+}
+
+// ─── Screen ─────────────────────────────────────────────────
+
+export default function HistoryScreen() {
+  const {
+    debates,
+    loading,
+    refreshing,
+    loadingMore,
+    error,
+    canLoadMore,
+    total,
+    refresh,
+    loadMore,
+    retry,
+  } = useHistory();
+
+  // Initial loading state
+  if (loading) {
     return (
       <View style={styles.container}>
         <Text style={styles.title}>History</Text>
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyEmoji}>📝</Text>
-          <Text style={styles.emptyTitle}>No debates yet</Text>
-          <Text style={styles.emptyDescription}>
-            Your completed debates will appear here with scores and insights.
-          </Text>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={Colors.accent.primary} />
+          <Text style={styles.loadingText}>Loading debates...</Text>
         </View>
       </View>
     );
   }
 
-  const historyItems = debates.filter((d) => d.status === 'ended');
+  // Error state
+  if (error && debates.length === 0) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.title}>History</Text>
+        <ErrorState message={error} onRetry={retry} />
+      </View>
+    );
+  }
+
+  // Empty state
+  if (debates.length === 0) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.title}>History</Text>
+        <EmptyState />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
       <Text style={styles.title}>History</Text>
-      <Text style={styles.subtitle}>{historyItems.length} debates completed</Text>
+      <Text style={styles.subtitle}>{total} debate{total !== 1 ? 's' : ''} completed</Text>
 
       <FlatList
-        data={historyItems}
+        data={debates}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <HistoryCard item={item} />}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            tintColor={Colors.accent.primary}
+          />
+        }
+        onEndReached={() => {
+          if (canLoadMore && !loadingMore) loadMore();
+        }}
+        onEndReachedThreshold={0.3}
+        ListFooterComponent={<LoadMoreFooter loading={loadingMore} />}
       />
     </View>
   );
 }
+
+// ─── Styles ─────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   container: {
@@ -163,6 +281,96 @@ const styles = StyleSheet.create({
   separator: {
     height: Spacing.sm,
   },
+
+  // Loading
+  loadingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: Spacing.xxl,
+  },
+  loadingText: {
+    marginTop: Spacing.md,
+    fontSize: Typography.fontSize.md,
+    color: Colors.text.muted,
+  },
+
+  // Error
+  errorContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: Spacing.xxl,
+  },
+  errorEmoji: {
+    fontSize: 48,
+    marginBottom: Spacing.lg,
+  },
+  errorTitle: {
+    fontSize: Typography.fontSize.xl,
+    fontWeight: Typography.fontWeight.semibold as '600',
+    color: Colors.text.primary,
+    marginBottom: Spacing.sm,
+  },
+  errorMessage: {
+    fontSize: Typography.fontSize.md,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: Typography.lineHeight.lg,
+    paddingHorizontal: Spacing.xl,
+    marginBottom: Spacing.lg,
+  },
+  retryButton: {
+    backgroundColor: Colors.accent.primary,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.sm,
+    borderRadius: 10,
+  },
+  retryButtonText: {
+    fontSize: Typography.fontSize.md,
+    fontWeight: Typography.fontWeight.semibold as '600',
+    color: '#ffffff',
+  },
+
+  // Empty
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: Spacing.xxl,
+  },
+  emptyEmoji: {
+    fontSize: 48,
+    marginBottom: Spacing.lg,
+  },
+  emptyTitle: {
+    fontSize: Typography.fontSize.xl,
+    fontWeight: Typography.fontWeight.semibold as '600',
+    color: Colors.text.primary,
+    marginBottom: Spacing.sm,
+  },
+  emptyDescription: {
+    fontSize: Typography.fontSize.md,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: Typography.lineHeight.lg,
+    paddingHorizontal: Spacing.xl,
+  },
+
+  // Load More
+  loadMoreContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.md,
+    gap: Spacing.sm,
+  },
+  loadMoreText: {
+    fontSize: Typography.fontSize.sm,
+    color: Colors.text.muted,
+  },
+
+  // Card
   card: {
     backgroundColor: Colors.background.secondary,
     borderRadius: 12,
@@ -176,6 +384,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: Spacing.sm,
   },
+  cardHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
   outcomeBadge: {
     paddingHorizontal: Spacing.sm,
     paddingVertical: 2,
@@ -185,6 +398,14 @@ const styles = StyleSheet.create({
   outcomeText: {
     fontSize: Typography.fontSize.sm,
     fontWeight: Typography.fontWeight.bold as '700',
+  },
+  modeBadge: {
+    fontSize: Typography.fontSize.xs,
+    color: Colors.text.muted,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    paddingHorizontal: Spacing.xs,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   gradeBadge: {
     width: 32,
@@ -240,27 +461,29 @@ const styles = StyleSheet.create({
     fontSize: Typography.fontSize.xs,
     color: Colors.text.secondary,
   },
-  emptyState: {
-    flex: 1,
+  scoreRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  scoreItem: {
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingBottom: Spacing.xxl,
+    flex: 1,
   },
-  emptyEmoji: {
-    fontSize: 48,
-    marginBottom: Spacing.lg,
+  scoreLabel: {
+    fontSize: 10,
+    color: Colors.text.muted,
+    marginBottom: 2,
   },
-  emptyTitle: {
-    fontSize: Typography.fontSize.xl,
+  scoreValue: {
+    fontSize: Typography.fontSize.sm,
     fontWeight: Typography.fontWeight.semibold as '600',
     color: Colors.text.primary,
-    marginBottom: Spacing.sm,
   },
-  emptyDescription: {
-    fontSize: Typography.fontSize.md,
-    color: Colors.text.secondary,
-    textAlign: 'center',
-    lineHeight: Typography.lineHeight.lg,
-    paddingHorizontal: Spacing.xl,
+  scoreTotal: {
+    color: Colors.accent.primary,
   },
 });

@@ -51,7 +51,7 @@ export default function DebateScreen() {
       {/* Start Button */}
       <Pressable
         style={styles.startButton}
-        onPress={() => router.push('/(main)/persona-select')}
+        onPress={() => router.push('/(main)/idea-input')}
       >
         <Text style={styles.startButtonText}>Start Debate</Text>
       </Pressable>

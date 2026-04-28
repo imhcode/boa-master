@@ -27,6 +27,9 @@ export class Debate {
   @Column({ type: 'text' })
   topic: string;
 
+  @Column({ type: 'varchar', length: 255, nullable: true, name: 'device_id' })
+  device_id: string | null;
+
   @Column({
     type: 'enum',
     enum: ['waiting', 'active', 'paused', 'finished', 'cancelled'],

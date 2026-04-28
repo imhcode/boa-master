@@ -37,12 +37,32 @@ Mobile app simulasi debat AI multi-agent dengan dinamika sosial, tekanan emosion
 9. **Scoring System** — logic 40%, defense 30%, consistency 30%
 10. **Prompt Architecture** — base prompt + state injection + context window (6-10 turns)
 
+### AI Orchestrator Layer (Dirac)
+
+Dirac AI berfungsi sebagai middleware antara DebateEngine dan LLM providers:
+- **ComplexityRouter** — auto-route ke model murah (gpt-4o-mini) atau premium (gpt-4o) berdasarkan kompleksitas prompt
+- **Context Manager** — hybrid summarization + sliding window, auto-compress history lama
+- **Output Validator** — Zod schema validation untuk agent response format
+- **Observability** — tracing per turn (tokens, latency, model, cost)
+
+Dirac self-hosted sebagai Docker container (port 8000), OpenAI-compatible API.
+Adapter pattern: `DiracLLMClient` implements `LLMClient` interface, fallback ke existing `ResilientLLMClient`.
+
+### Room Awareness System
+
+Agents di dalam debate room punya awareness:
+- **Room Context** — setiap agent tahu siapa saja di room (role, persona, alignment, tension)
+- **Social Graph** — agent bisa melihat relasi antar agent (ally/neutral/opponent)
+- **Mention & Reply** — agent bisa mention agent lain untuk ally up atau clash
+- **Simultaneous Thinking** — 2+ agents bisa "think" secara paralel (UI: multiple typing indicators)
+
 ### Tech Stack
 - **Frontend:** React Native (Expo), Zustand, Reanimated
 - **Backend:** Node.js / FastAPI (Python)
 - **Realtime:** WebSocket (Socket.IO / ws)
 - **Database:** PostgreSQL
 - **AI:** LLM via OpenRouter (3-layer fallback)
+- **AI Orchestrator:** Dirac AI (self-hosted)
 - **Monitoring:** Sentry, PostHog
 
 ### Onboarding Flow
@@ -70,6 +90,18 @@ Splash (1.5s) → Quick Intro (3 swipe) → Guided First Input → First Debate 
 - LLM timeout: 5s fallback, 10s retry UI
 - WebSocket stable with auto-reconnect
 - Max token/session: 100K–200K
+
+### Dirac Architecture Flow
+
+```
+User input → Backend (DebateEngine)
+  → Dirac: build context (persona + room state + summary)
+  → Dirac: route to model (complexity-based)
+  → LLM: generate response
+  → Dirac: validate output (schema check)
+  → Backend: update state (tension, alignment, room awareness)
+  → Client: render + animation
+```
 
 ### State Machine
 - Section 32 in CLAUDE.md — full implementation with TypeScript types

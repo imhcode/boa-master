@@ -1,12 +1,11 @@
 // ============================================================
 // BY ONE AYO -- Persona Select Screen
 // Grid of persona cards for selecting debate opponents
+// Receives idea from route params (idea-input screen)
 // ============================================================
 
-import {
-  router
-} from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -70,13 +69,22 @@ function matchesSearch(persona: PersonaConfig, query: string): boolean {
 // --- Main Screen ---
 
 export default function PersonaSelectScreen() {
+  const params = useLocalSearchParams<{ idea?: string }>();
   const language = useUIStore((s) => s.language);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [topic, setTopic] = useState('');
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
+
+  // Redirect if no idea provided
+  useEffect(() => {
+    if (!params.idea) {
+      router.replace('/(main)/idea-input');
+    }
+  }, [params.idea]);
+
+  const idea = params.idea || '';
 
   const filteredPersonas = useMemo(() => {
     return PERSONAS.filter(
@@ -100,7 +108,6 @@ export default function PersonaSelectScreen() {
     if (selected.size === 0 || starting) return;
 
     const selectedKeys = Array.from(selected);
-    const idea = topic.trim() || 'Let\'s debate a topic of your choice';
 
     setStarting(true);
     setStartError('');
@@ -119,7 +126,14 @@ export default function PersonaSelectScreen() {
     } finally {
       setStarting(false);
     }
-  }, [selected, topic, starting]);
+  }, [selected, idea, starting, language]);
+
+  const handleEditIdea = () => {
+    router.push({
+      pathname: '/(main)/idea-input' as const,
+      params: { idea },
+    });
+  };
 
   const isAtLimit = selected.size >= MAX_AGENTS;
 
@@ -141,6 +155,20 @@ export default function PersonaSelectScreen() {
         </Text>
       </View>
 
+      {/* Idea Preview Card */}
+      <View style={styles.ideaPreview}>
+        <View style={styles.ideaPreviewLabel}>
+          <Text style={styles.ideaPreviewEmoji}>💬</Text>
+          <Text style={styles.ideaPreviewLabelText}>Your idea</Text>
+          <Pressable onPress={handleEditIdea} style={styles.editButton} hitSlop={8}>
+            <Text style={styles.editButtonText}>Edit</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.ideaPreviewText} numberOfLines={3}>
+          {idea}
+        </Text>
+      </View>
+
       {/* Search bar */}
       <View style={styles.searchContainer}>
         <TextInput
@@ -154,19 +182,6 @@ export default function PersonaSelectScreen() {
         />
       </View>
 
-      {/* Topic input */}
-      <View style={styles.topicContainer}>
-        <TextInput
-          style={styles.topicInput}
-          placeholder="What's your debate topic or idea?"
-          placeholderTextColor={Colors.text.muted}
-          value={topic}
-          onChangeText={setTopic}
-          autoCorrect={false}
-          returnKeyType="done"
-          editable={!starting}
-        />
-      </View>
       {startError ? <Text style={styles.startErrorText}>{startError}</Text> : null}
 
       {/* Filter tabs */}
@@ -294,6 +309,47 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
 
+  // Idea Preview
+  ideaPreview: {
+    marginHorizontal: Spacing.lg,
+    backgroundColor: Colors.accent.primary + '10',
+    borderRadius: 12,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.accent.primary + '25',
+  },
+  ideaPreviewLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.xs,
+  },
+  ideaPreviewEmoji: {
+    fontSize: 14,
+    marginRight: Spacing.xs,
+  },
+  ideaPreviewLabelText: {
+    fontSize: Typography.fontSize.xs,
+    color: Colors.text.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    flex: 1,
+  },
+  editButton: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+  },
+  editButtonText: {
+    fontSize: Typography.fontSize.xs,
+    color: Colors.accent.primary,
+    fontWeight: Typography.fontWeight.medium as '500',
+  },
+  ideaPreviewText: {
+    fontSize: Typography.fontSize.md,
+    color: Colors.text.primary,
+    lineHeight: Typography.lineHeight.lg,
+  },
+
   // Search
   searchContainer: {
     paddingHorizontal: Spacing.lg,
@@ -308,22 +364,6 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
     borderWidth: 1,
     borderColor: Colors.border,
-  },
-
-  // Topic
-  topicContainer: {
-    paddingHorizontal: Spacing.lg,
-    marginBottom: Spacing.sm,
-  },
-  topicInput: {
-    backgroundColor: Colors.accent.primary + '15',
-    borderRadius: 10,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
-    fontSize: Typography.fontSize.md,
-    color: Colors.text.primary,
-    borderWidth: 1,
-    borderColor: Colors.accent.primary + '40',
   },
   startErrorText: {
     fontSize: Typography.fontSize.sm,

@@ -145,6 +145,12 @@ export default function MainTabLayout() {
           }}
         />
       <Tabs.Screen
+        name="idea-input"
+        options={{
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      <Tabs.Screen
         name="persona-select"
         options={{
           tabBarStyle: { display: 'none' },
