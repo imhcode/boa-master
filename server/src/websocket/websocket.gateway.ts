@@ -11,6 +11,7 @@ import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Server, Socket } from 'socket.io';
 import { DebateService, ActionBody } from '../debate/debate.service';
+import type { RoomAwarenessEvent } from '../engine/room-awareness.types';
 
 // ── Payload Types ───────────────────────────────────────────────────
 
@@ -244,6 +245,9 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
         this.emitStateUpdates(debateId, result);
         this.emitSpecialEvents(debateId, result.events);
 
+        // Emit room awareness events
+        this.emitRoomAwarenessEvents(debateId, result.roomAwarenessEvents);
+
         if (result.ended) {
           this.server.to(debateId).emit('debate:end', result.result);
         }
@@ -355,6 +359,38 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
           break;
         case 'coalition':
           this.server.to(debateId).emit('debate:coalition', event.data);
+          break;
+      }
+    }
+  }
+
+  // ── Private: Emit Room Awareness Events ──────────────────────────
+
+  private emitRoomAwarenessEvents(
+    debateId: string,
+    events: RoomAwarenessEvent[] | undefined,
+  ): void {
+    if (!events) return;
+
+    for (const event of events) {
+      switch (event.type) {
+        case 'agent_thinking':
+          this.server.to(debateId).emit('room:agent_thinking', event.data);
+          break;
+        case 'agent_mention':
+          this.server.to(debateId).emit('room:agent_mention', event.data);
+          break;
+        case 'clash_agents':
+          this.server.to(debateId).emit('room:clash_agents', event.data);
+          break;
+        case 'room_update':
+          this.server.to(debateId).emit('room:update', event.data);
+          break;
+        case 'coalition_signal':
+          this.server.to(debateId).emit('room:coalition_signal', event.data);
+          break;
+        case 'ally_forming':
+          this.server.to(debateId).emit('room:ally_forming', event.data);
           break;
       }
     }

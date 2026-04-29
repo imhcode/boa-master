@@ -8,6 +8,8 @@ import type { AgentState, AgentConfig, UserState, SessionState } from '../types/
 import type { PersonaConfig } from '../data/personas';
 import { classifyTension, classifyAlignment } from './types';
 import type { EngineConfig } from './types';
+import type { RoomContext } from './room-awareness.types';
+import { formatRoomContextForPrompt } from './room-context';
 
 // ── Response format expected from LLM ──
 
@@ -16,6 +18,9 @@ export interface LLMResponse {
   emotion: string;
   targets: string[];
   argumentStrength: 'strong' | 'medium' | 'weak';
+  mentions: string[];
+  replyTo?: string;
+  intent: 'support' | 'attack' | 'question' | 'neutral' | 'pivot';
 }
 
 // ── Message history item for context ──
@@ -38,6 +43,7 @@ export interface PromptContext {
   respondingTo?: string; // name of who the agent is responding to
   isPremium: boolean;
   language: 'id' | 'en';
+  roomContext?: RoomContext;
 }
 
 // ── Build System Prompt ──
@@ -104,6 +110,11 @@ export function buildSystemPrompt(
     `\n## Behavior Rules (${tensionState.toUpperCase()})`,
     tensionInstructions,
 
+    // Room awareness context (injected when available)
+    ...(context.roomContext
+      ? [`\n## Room Awareness\n${formatRoomContextForPrompt(context.roomContext)}`]
+      : []),
+
     // Universal rules
     `\n## Universal Rules`,
     `- Stay in character as ${persona.name} at ALL times`,
@@ -158,6 +169,10 @@ export function buildTurnPrompt(
     ? `\nREMINDER: Respond in Bahasa Indonesia. Your JSON "message" field must be in Bahasa Indonesia.`
     : `\nREMINDER: Respond in English. Your JSON "message" field must be in English.`;
 
+  const roomInstructions = context.roomContext
+    ? `\nRoom awareness is ACTIVE. You may @mention other agents by name. You may use [reply_to: agent_name] to reply to specific arguments. Be aware of the social dynamics in the room.`
+    : '';
+
   return [
     `## Recent Conversation`,
     historyBlock,
@@ -167,8 +182,9 @@ export function buildTurnPrompt(
     `\n## Your Task`,
     `Respond to the conversation as ${persona.name}. Follow the rules from your system prompt.`,
     languageReinforce,
+    roomInstructions,
     `Output your response as JSON:`,
-    `{ "message": "your response here", "emotion": "frustrated|amused|curious|impressed|skeptical|angry|calm|excited|disappointed|neutral", "targets": ["name of agents you are addressing (empty array if addressing user only)"], "argumentStrength": "strong|medium|weak" }`,
+    `{ "message": "your response here", "emotion": "frustrated|amused|curious|impressed|skeptical|angry|calm|excited|disappointed|neutral", "targets": ["name of agents you are addressing (empty array if addressing user only)"], "argumentStrength": "strong|medium|weak", "mentions": ["agent names you @mention (optional)"], "reply_to": "agent name you are replying to (optional)", "intent": "support|attack|question|neutral|pivot" }`,
   ].join('\n');
 }
 
@@ -291,6 +307,9 @@ export function parseLLMResponse(raw: string): LLMResponse {
         ? parsed.targets.map((t: unknown) => String(t))
         : [],
       argumentStrength: validateArgumentStrength(parsed.argumentStrength),
+      mentions: Array.isArray(parsed.mentions) ? parsed.mentions.map((t: unknown) => String(t)) : [],
+      replyTo: typeof parsed.replyTo === 'string' ? parsed.replyTo : undefined,
+      intent: validateIntent(parsed.intent),
     };
   } catch {
     // Fall through to extraction
@@ -308,6 +327,9 @@ export function parseLLMResponse(raw: string): LLMResponse {
           ? parsed.targets.map((t: unknown) => String(t))
           : [],
         argumentStrength: validateArgumentStrength(parsed.argumentStrength),
+        mentions: Array.isArray(parsed.mentions) ? parsed.mentions.map((t: unknown) => String(t)) : [],
+        replyTo: typeof parsed.replyTo === 'string' ? parsed.replyTo : undefined,
+        intent: validateIntent(parsed.intent),
       };
     } catch {
       // Fall through to fallback
@@ -320,6 +342,8 @@ export function parseLLMResponse(raw: string): LLMResponse {
     emotion: 'neutral',
     targets: [],
     argumentStrength: 'medium',
+    mentions: [],
+    intent: 'neutral',
   };
 }
 
@@ -330,6 +354,12 @@ function validateArgumentStrength(value: unknown): 'strong' | 'medium' | 'weak' 
     return value;
   }
   return 'medium';
+}
+
+function validateIntent(value: unknown): 'support' | 'attack' | 'question' | 'neutral' | 'pivot' {
+  const valid = ['support', 'attack', 'question', 'neutral', 'pivot'];
+  if (typeof value === 'string' && valid.includes(value)) return value as any;
+  return 'neutral';
 }
 
 function config_from_context(context: PromptContext): { calm: number; engaged: number; heated: number } {

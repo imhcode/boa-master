@@ -52,6 +52,12 @@ import {
 } from './prompts';
 import type { LLMResponse, MessageHistoryItem, PromptContext } from './prompts';
 
+import { createInitialRelations, updateSocialGraph } from './social-graph';
+import { buildRoomContext, formatRoomContextForPrompt } from './room-context';
+import { selectConcurrentAgents, resolveCollisions, addMentionLinks } from './concurrent-resolver';
+import type { RoomContext, SocialRelation, RoomEventSnapshot, AgentMessageWithAwareness, ConcurrentConfig, RoomAwarenessEvent } from './room-awareness.types';
+import { DEFAULT_CONCURRENT_CONFIG } from './room-awareness.types';
+
 // ── Types ──
 
 export interface AgentResponse {
@@ -78,6 +84,11 @@ export class DebateEngine {
   private personaMap: Map<string, PersonaConfig> = new Map();
   private isPremium: boolean = false;
   private language: 'id' | 'en' = 'id';
+  private socialGraph: SocialRelation[] = [];
+  private roomEvents: RoomEventSnapshot[] = [];
+  private selfDiscussionTurns: number = 0;
+  private concurrentConfig: ConcurrentConfig = DEFAULT_CONCURRENT_CONFIG;
+  private mentionCooldowns: Map<string, number> = new Map();
 
   constructor(config: DebateEngineConfig) {
     this.engineConfig = config.engine ?? DEFAULT_ENGINE_CONFIG;
@@ -126,6 +137,12 @@ export class DebateEngine {
     this.state = createInitialState(agentConfigs, mode, topic);
     this.messages = [];
 
+    // Initialize room awareness
+    this.socialGraph = createInitialRelations(this.state.agents);
+    this.roomEvents = [];
+    this.selfDiscussionTurns = 0;
+    this.mentionCooldowns = new Map();
+
     // If user provided an opening position, record it
     if (userPosition) {
       this.messages.push({ role: 'user', message: userPosition });
@@ -149,6 +166,9 @@ export class DebateEngine {
 
     // 1. Record user message
     this.messages.push({ role: 'user', message: text });
+
+    // Reset self-discussion counter on user message
+    this.selfDiscussionTurns = 0;
 
     // 2. Build input metrics from typing speed
     const metrics = {
@@ -237,6 +257,56 @@ export class DebateEngine {
       name: nextAgent.name,
       message: agentResponse.message,
     });
+
+    // 8b. Handle concurrent agents (room awareness)
+    const roomCtx = buildRoomContext(
+      this.state.agents, this.state.user, this.state.session,
+      this.state.topic, this.messages, this.socialGraph, this.roomEvents,
+    );
+    const concurrentAgents = selectConcurrentAgents(
+      nextAgent, this.state.agents, roomCtx,
+      this.concurrentConfig, this.selfDiscussionTurns,
+    );
+    let concurrentResponses: AgentMessageWithAwareness[] = [];
+    if (concurrentAgents.length > 1) {
+      // Generate responses for non-primary agents in parallel
+      const secondaryAgents = concurrentAgents.filter(a => a.id !== nextAgent.id);
+      const promises = secondaryAgents.map(a => this.generateAgentResponseWithAwareness(a, roomCtx));
+      concurrentResponses = await Promise.all(promises);
+
+      // Resolve collisions
+      const allResponses = [
+        { ...agentResponse, intent: 'neutral' as const },
+        ...concurrentResponses,
+      ];
+      const { responses: resolved, clashes } = resolveCollisions(allResponses, this.concurrentConfig);
+
+      // Record concurrent agent messages
+      for (const resp of concurrentResponses) {
+        const respAgent = secondaryAgents.find(a => a.name === resp.mentions?.[0] || a.id === concurrentAgents.find(ca => ca.id !== nextAgent.id)?.id);
+        if (respAgent) {
+          this.messages.push({
+            role: 'agent',
+            name: respAgent.name,
+            message: resp.message,
+          });
+          this.updateAfterAgentTurn(respAgent, resp);
+        }
+      }
+
+      // Track self-discussion
+      this.selfDiscussionTurns++;
+
+      // Create room events for mentions and clashes
+      for (const clash of clashes) {
+        this.roomEvents.push({
+          type: 'clash_between_agents',
+          agents: [clash.agent1, clash.agent2],
+          turn: this.state.session.turn,
+          description: `${clash.agent1} and ${clash.agent2} clashed on ${clash.topic}`,
+        });
+      }
+    }
 
     // 10. Update state after agent turn
     this.updateAfterAgentTurn(nextAgent, agentResponse);
@@ -587,6 +657,67 @@ export class DebateEngine {
       ...parsed,
       raw,
     };
+  }
+
+  // ── Private: Generate Agent Response with Room Awareness ──
+
+  private async generateAgentResponseWithAwareness(
+    agent: AgentState,
+    roomCtx: RoomContext,
+  ): Promise<AgentMessageWithAwareness> {
+    if (!this.state) throw new Error('Engine not initialized');
+
+    const persona = this.personaMap.get(agent.name);
+    if (!persona) throw new Error(`Persona config not found for: ${agent.name}`);
+
+    const context: PromptContext = {
+      session: this.state.session,
+      user: this.state.user,
+      agents: this.state.agents,
+      topic: this.state.topic,
+      mode: this.state.mode,
+      lastMessages: this.messages,
+      isPremium: this.isPremium,
+      language: this.language,
+      roomContext: roomCtx,
+    };
+
+    const systemPrompt = buildSystemPrompt(persona, context, this.engineConfig);
+    const turnPrompt = buildTurnPrompt(persona, context);
+
+    const raw = await this.llm.generate(turnPrompt, systemPrompt);
+    const parsed = parseLLMResponse(raw);
+
+    const awarenessResp: AgentMessageWithAwareness = {
+      ...parsed,
+      raw,
+      mentions: parsed.mentions ?? [],
+      replyTo: parsed.replyTo,
+      intent: (parsed as any).intent ?? 'neutral',
+    };
+
+    // Add mention links based on social graph
+    const withLinks = addMentionLinks(awarenessResp, this.socialGraph, this.concurrentConfig, this.mentionCooldowns);
+
+    // Track room events from mentions
+    if (withLinks.mentions && withLinks.mentions.length > 0) {
+      for (const mentioned of withLinks.mentions) {
+        this.roomEvents.push({
+          type: 'agent_mention',
+          agents: [agent.name, mentioned],
+          turn: this.state.session.turn,
+          description: `${agent.name} mentioned ${mentioned}`,
+        });
+        this.socialGraph = updateSocialGraph(this.socialGraph, {
+          type: 'agent_mention',
+          agents: [agent.name, mentioned],
+          turn: this.state.session.turn,
+          description: `${agent.name} mentioned ${mentioned}`,
+        });
+      }
+    }
+
+    return withLinks;
   }
 
   // ── Private: Generate Special Attack Response ──

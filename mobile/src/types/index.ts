@@ -47,6 +47,9 @@ export interface DebateMessage {
   strength: MessageStrength;
   clash: boolean;
   timestamp: number;
+  mentions?: string[];
+  replyTo?: string;
+  intent?: 'support' | 'attack' | 'question' | 'neutral' | 'pivot';
 }
 
 export type SessionPhase =
@@ -240,4 +243,59 @@ export interface LLMConfig {
   baseUrl: string;
   maxTokensPerSession: number;
   timeoutMs: number;
+}
+
+// --- Room Awareness Types ---
+
+export interface SocialRelation {
+  source: string;
+  target: string;
+  type: 'ally' | 'neutral' | 'opponent';
+  strength: number;
+}
+
+export interface RoomEvent {
+  type: string;
+  agents: string[];
+  turn: number;
+  description?: string;
+}
+
+export interface Participant {
+  id: string;
+  name: string;
+  role: 'user' | 'agent';
+  mode: 'ally' | 'neutral' | 'opponent';
+  tension: number;
+  isThinking: boolean;
+}
+
+export interface RoomContext {
+  participants: Participant[];
+  socialGraph: SocialRelation[];
+  activeTopic: string;
+  recentEvents: RoomEvent[];
+}
+
+// --- Room Awareness WS Event Payloads ---
+
+export interface AgentThinkingEvent {
+  agents: string[];
+}
+
+export interface AgentMentionEvent {
+  source: string;
+  target: string;
+  message: string;
+}
+
+export interface ClashAgentsEvent {
+  agent1: string;
+  agent2: string;
+  topic: string;
+}
+
+export interface RoomUpdateEvent {
+  participants: Participant[];
+  socialGraph: SocialRelation[];
 }

@@ -44,3 +44,9 @@ export * from './scoring';
 
 // Debate engine (main orchestrator)
 export * from './debate-engine';
+
+// Room awareness
+export * from './room-awareness.types';
+export * from './social-graph';
+export * from './room-context';
+export * from './concurrent-resolver';

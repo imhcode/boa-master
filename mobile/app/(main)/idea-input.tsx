@@ -4,8 +4,8 @@
 // before choosing opponents
 // ============================================================
 
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -33,8 +33,16 @@ const SUGGESTIONS = [
 ];
 
 export default function IdeaInputScreen() {
+  const params = useLocalSearchParams<{ idea?: string }>();
   const [idea, setIdea] = useState('');
   const [isFocused, setIsFocused] = useState(false);
+
+  // Pre-fill idea when navigating from persona-select "Edit" button
+  useEffect(() => {
+    if (params.idea && !idea) {
+      setIdea(params.idea);
+    }
+  }, [params.idea]);
 
   const charCount = idea.length;
   const isValid = idea.trim().length > 0;

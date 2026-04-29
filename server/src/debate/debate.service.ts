@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { Debate as DebateEntity, Agent as AgentEntity, Turn as TurnEntity, Score as ScoreEntity } from '../entities';
+import { RoomRelation as RoomRelationEntity, RoomEvent as RoomEventEntity } from '../entities';
 import { PERSONAS } from '../data/personas';
 import { DebateEngine, DebateEngineConfig } from '../engine/debate-engine';
 import type { LLMConfig } from '../engine/llm-client';
@@ -59,6 +60,10 @@ export class DebateService {
     private readonly turnRepo: Repository<TurnEntity>,
     @InjectRepository(ScoreEntity)
     private readonly scoreRepo: Repository<ScoreEntity>,
+    @InjectRepository(RoomRelationEntity)
+    private readonly roomRelationRepo: Repository<RoomRelationEntity>,
+    @InjectRepository(RoomEventEntity)
+    private readonly roomEventRepo: Repository<RoomEventEntity>,
   ) {}
 
   // ── Start Debate ─────────────────────────────────────────────────
@@ -121,6 +126,29 @@ export class DebateService {
         style: agent.config.style as 'strategic' | 'aggressive' | 'calm' | 'analytical' | 'emotional',
       });
       await this.agentRepo.save(agentEntity);
+    }
+
+    // Initialize room relations for all agent pairs
+    for (let i = 0; i < agents.length; i++) {
+      for (let j = i + 1; j < agents.length; j++) {
+        const relation = this.roomRelationRepo.create({
+          debate_id: savedDebate.id,
+          source_agent_id: agents[i].id,
+          target_agent_id: agents[j].id,
+          relation_type: 'neutral',
+          strength: 0,
+        });
+        await this.roomRelationRepo.save(relation);
+      }
+      // Agent-to-user relation
+      const userRelation = this.roomRelationRepo.create({
+        debate_id: savedDebate.id,
+        source_agent_id: agents[i].id,
+        target_agent_id: null, // NULL = relation to user
+        relation_type: 'neutral',
+        strength: 0,
+      });
+      await this.roomRelationRepo.save(userRelation);
     }
 
     // Store active debate
@@ -797,6 +825,53 @@ export class DebateService {
         clash: h.clash,
       })),
     };
+  }
+
+  // ── Room Awareness ───────────────────────────────────────────────
+
+  async getRoomContext(debateId: string) {
+    const active = this.activeDebates.get(debateId);
+    if (!active) return null;
+
+    const engine = active.engine as any;
+    return {
+      socialGraph: engine.socialGraph ?? [],
+      roomEvents: engine.roomEvents ?? [],
+      selfDiscussionTurns: engine.selfDiscussionTurns ?? 0,
+    };
+  }
+
+  async getSocialGraph(debateId: string) {
+    const relations = await this.roomRelationRepo.find({
+      where: { debate_id: debateId },
+    });
+    return relations.map(r => ({
+      source: r.source_agent_id,
+      target: r.target_agent_id ?? 'user',
+      type: r.relation_type,
+      strength: r.strength,
+    }));
+  }
+
+  async persistRoomEvent(
+    debateId: string,
+    eventType: string,
+    sourceAgentId: string | null,
+    targetAgentId: string | null,
+    metadata?: Record<string, unknown>,
+  ) {
+    const active = this.activeDebates.get(debateId);
+    const turn = active?.engine?.getSessionState?.()?.turn ?? 0;
+
+    const event = this.roomEventRepo.create({
+      debate_id: debateId,
+      turn,
+      event_type: eventType as any,
+      source_agent_id: sourceAgentId,
+      target_agent_id: targetAgentId,
+      metadata: metadata ?? null,
+    });
+    return this.roomEventRepo.save(event);
   }
 
   // ── Private Helpers ──────────────────────────────────────────────

@@ -96,7 +96,7 @@ export default function MainTabLayout() {
               <TabIcon
                 label="Debate"
                 focused={focused}
-                activeIcon="⚔️"
+                activeIcon="[💬]"
                 inactiveIcon="💬"
               />
             ),
@@ -110,7 +110,7 @@ export default function MainTabLayout() {
               <TabIcon
                 label="History"
                 focused={focused}
-                activeIcon="📋"
+                activeIcon="[📝]"
                 inactiveIcon="📝"
               />
             ),
@@ -124,8 +124,8 @@ export default function MainTabLayout() {
               <TabIcon
                 label="Ranks"
                 focused={focused}
-                activeIcon="🏆"
-                inactiveIcon="📊"
+                activeIcon="[🏆]"
+                inactiveIcon="🏆"
               />
             ),
           }}
@@ -138,13 +138,13 @@ export default function MainTabLayout() {
               <TabIcon
                 label="Profile"
                 focused={focused}
-                activeIcon="👤"
+                activeIcon="[👤]"
                 inactiveIcon="👤"
               />
             ),
           }}
         />
-      <Tabs.Screen
+      {/* <Tabs.Screen
         name="idea-input"
         options={{
           tabBarStyle: { display: 'none' },
@@ -168,6 +168,7 @@ export default function MainTabLayout() {
           tabBarStyle: { display: 'none' },
         }}
       />
+      */}
       </Tabs>
     </AuthGuard>
   );

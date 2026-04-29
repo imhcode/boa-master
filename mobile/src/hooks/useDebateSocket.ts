@@ -18,6 +18,13 @@ import type {
   MessageType,
   MessageStrength,
 } from '../types';
+import type {
+  AgentThinkingEvent,
+  AgentMentionEvent,
+  ClashAgentsEvent,
+  RoomUpdateEvent,
+} from '../types';
+import { useRoomStore } from '../store/roomStore';
 
 // --- Config ---
 const SOCKET_URL = process.env.EXPO_PUBLIC_SOCKET_URL ?? 'http://localhost:3000';
@@ -189,6 +196,9 @@ export default function useDebateSocket({ debateId, events }: UseDebateSocketOpt
           typingAgent: null,
         };
       });
+      // Remove agent from thinking list
+      const { removeThinkingAgent } = useRoomStore.getState();
+      removeThinkingAgent(data.agent);
     });
 
     // --- HR ---
@@ -256,6 +266,37 @@ export default function useDebateSocket({ debateId, events }: UseDebateSocketOpt
     // --- Error ---
     socket.on('error', (data: string) => {
       events?.onError?.(data);
+    });
+
+    // --- Room Awareness Events ---
+    socket.on('room:agent_thinking', (data: AgentThinkingEvent) => {
+      const { setThinkingAgents } = useRoomStore.getState();
+      setThinkingAgents(data.agents);
+    });
+
+    socket.on('room:agent_mention', (data: AgentMentionEvent) => {
+      const { addRoomEvent } = useRoomStore.getState();
+      addRoomEvent({
+        type: 'agent_mention',
+        agents: [data.source, data.target],
+        turn: 0,
+        description: `${data.source} mentioned ${data.target}`,
+      });
+    });
+
+    socket.on('room:clash_agents', (data: ClashAgentsEvent) => {
+      const { addRoomEvent } = useRoomStore.getState();
+      addRoomEvent({
+        type: 'clash_between_agents',
+        agents: [data.agent1, data.agent2],
+        turn: 0,
+        description: `${data.agent1} and ${data.agent2} clashed on ${data.topic}`,
+      });
+    });
+
+    socket.on('room:update', (data: RoomUpdateEvent) => {
+      const { setSocialGraph } = useRoomStore.getState();
+      setSocialGraph(data.socialGraph);
     });
 
     // --- Cleanup ---
