@@ -231,6 +231,31 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
           chunk: chunk.chunk,
           index: accumulated.length - chunk.chunk.length,
         });
+      } else if (chunk.type === 'agent_done') {
+        // Intermediate agent completion (concurrent agents)
+        const doneAgentName = chunk.agentName;
+        this.server.to(debateId).emit('debate:agent:done', {
+          debateId,
+          agentName: doneAgentName,
+          message: chunk.message,
+        });
+        // Reset accumulated for next agent
+        accumulated = '';
+        agentName = doneAgentName;
+      } else if (chunk.type === 'reaction_chain_start') {
+        // Agent reaction chain starting (inter-agent chat without user turn)
+        this.server.to(debateId).emit('debate:reaction_chain:start', {
+          debateId,
+          depth: chunk.depth,
+          mentions: chunk.mentions,
+        });
+      } else if (chunk.type === 'reaction_chain_end') {
+        // Agent reaction chain ended
+        this.server.to(debateId).emit('debate:reaction_chain:end', {
+          debateId,
+          depth: chunk.depth,
+          totalExchanges: chunk.totalExchanges,
+        });
       } else if (chunk.type === 'done') {
         const result = chunk.result;
         // Signal done

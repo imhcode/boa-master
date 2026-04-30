@@ -213,7 +213,7 @@ export class DebateService {
     // Check DB for ended debate
     const debate = await this.debateRepo.findOne({
       where: { id },
-      relations: ['agents', 'turns'],
+      relations: ['agents', 'turns', 'turns.agent'],
     });
     if (!debate) {
       throw new NotFoundException('Debate not found');
@@ -245,8 +245,11 @@ export class DebateService {
         turnNumber: t.turn_number,
         content: t.content,
         type: t.turn_type,
+        role: t.turn_type === 'user' ? 'user' : 'agent',
+        agentName: t.agent?.name || null,
         tensionBefore: t.tension_before,
         tensionAfter: t.tension_after,
+        timestamp: t.created_at?.toISOString() || null,
       })),
       result: debate.result,
       score: score ? {

@@ -64,13 +64,17 @@ export interface AgentMessageWithAwareness {
 // ── Concurrent Config ──
 
 export interface ConcurrentConfig {
-  maxSimultaneous: number;        // default: 2
-  staggerDelay: [number, number]; // [min, max] ms — default: [300, 1500]
-  collisionResolution: boolean;   // default: true
-  mentionThreshold: number;       // probability 0-1 — default: 0.6
-  replyProbability: number;       // probability 0-1 — default: 0.4
-  maxSelfDiscussionTurns: number; // default: 2
-  mentionCooldown: number;        // ms — default: 5000
+  maxSimultaneous: number;          // default: 2
+  staggerDelay: [number, number];   // [min, max] ms — default: [300, 1500]
+  collisionResolution: boolean;     // default: true
+  mentionThreshold: number;         // probability 0-1 — default: 0.6
+  replyProbability: number;         // probability 0-1 — default: 0.4
+  maxSelfDiscussionTurns: number;   // default: 2
+  mentionCooldown: number;          // ms — default: 5000
+  reactionChainEnabled: boolean;    // enable agent-to-agent reply chains — default: true
+  maxReactionChainDepth: number;    // max rounds of agent-to-agent replies — default: 3
+  reactionProbability: number;      // probability a mentioned agent replies — default: 0.7
+  reactionCooldownMs: number;       // ms between reaction chain turns — default: 1500
 }
 
 export const DEFAULT_CONCURRENT_CONFIG: ConcurrentConfig = {
@@ -81,6 +85,10 @@ export const DEFAULT_CONCURRENT_CONFIG: ConcurrentConfig = {
   replyProbability: 0.4,
   maxSelfDiscussionTurns: 2,
   mentionCooldown: 5000,
+  reactionChainEnabled: true,
+  maxReactionChainDepth: 3,
+  reactionProbability: 0.7,
+  reactionCooldownMs: 1500,
 };
 
 // ── Room Awareness Events (emitted during processing) ──

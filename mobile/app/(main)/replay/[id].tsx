@@ -3,9 +3,10 @@
 // Read-only replay of past debate with auto-play & manual mode
 // ============================================================
 
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Pressable,
   SafeAreaView,
@@ -17,10 +18,51 @@ import {
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
 import Typography from '../../../src/theme/typography';
-import { useDebateStore } from '../../../src/store/debateStore';
+import { apiClient } from '../../../src/utils/api';
 import type { DebateMessage } from '../../../src/types';
 
 type Speed = 1 | 2;
+
+// --- Server response types ---
+
+interface ReplayTurn {
+  id: string;
+  turnNumber: number;
+  content: string;
+  type: string;
+  role: string;
+  agentName?: string;
+  tensionBefore?: number;
+  tensionAfter?: number;
+}
+
+interface ReplayAgent {
+  id: string;
+  name: string;
+  tension: number;
+  alignment: number;
+  trust: number;
+  mode: string;
+}
+
+interface ReplayScore {
+  logic: number;
+  defense: number;
+  consistency: number;
+  total: number;
+  xp: number;
+}
+
+interface ReplayData {
+  id: string;
+  topic: string;
+  mode: string;
+  status: string;
+  agents: ReplayAgent[];
+  turns: ReplayTurn[];
+  score: ReplayScore | null;
+  result?: any;
+}
 
 const speakerColors: Record<string, string> = {
   user: Colors.accent.primary,
@@ -30,7 +72,6 @@ const speakerColors: Record<string, string> = {
 
 function getSpeakerMode(msg: DebateMessage): 'user' | 'ally' | 'opponent' {
   if (msg.role === 'user') return 'user';
-  // Agent messages — check if agent name suggests ally or opponent
   return 'opponent';
 }
 
@@ -43,25 +84,56 @@ function formatTimestamp(ts: number): string {
 
 export default function ReplayScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { debates } = useDebateStore();
   const flatListRef = useRef<FlatList>(null);
 
+  const [replayData, setReplayData] = useState<ReplayData | null>(null);
+  const [messages, setMessages] = useState<DebateMessage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [visibleCount, setVisibleCount] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const debate = debates.find((d) => d.id === id);
-  const messages = debate?.turns ?? [];
   const totalMessages = messages.length;
   const progress = totalMessages > 0 ? visibleCount / totalMessages : 0;
 
-  // Initial reveal
+  // Fetch debate from API
   useEffect(() => {
-    if (totalMessages > 0) {
-      setVisibleCount(Math.min(3, totalMessages));
+    let cancelled = false;
+
+    async function fetchDebate() {
+      try {
+        const { data } = await apiClient.get<ReplayData>(`/debate/${id}`);
+        if (cancelled) return;
+
+        setReplayData(data);
+
+        // Map server turns to DebateMessage format
+        const mapped: DebateMessage[] = (data.turns || []).map((t, i) => ({
+          id: t.id || `turn-${i}`,
+          role: (t.role as DebateMessage['role']) || 'agent',
+          agentName: t.agentName,
+          message: t.content || '',
+          type: (t.type as DebateMessage['type']) || 'normal',
+          strength: 'medium' as const,
+          clash: false,
+          timestamp: Date.now() - (data.turns.length - i) * 5000, // approximate timestamps
+        }));
+
+        setMessages(mapped);
+        setVisibleCount(Math.min(3, mapped.length));
+        setLoading(false);
+      } catch (err: any) {
+        if (cancelled) return;
+        setError(err?.message || 'Failed to load debate');
+        setLoading(false);
+      }
     }
-  }, [totalMessages]);
+
+    fetchDebate();
+    return () => { cancelled = true; };
+  }, [id]);
 
   // Auto-play timer
   useEffect(() => {
@@ -108,17 +180,41 @@ export default function ReplayScreen() {
 
   const visibleMessages = messages.slice(0, visibleCount);
 
-  if (!debate) {
+  if (loading) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.backButton}>← Back</Text>
+          <Pressable onPress={() => router.back()}>
+            <Text style={styles.backButton}>← Back</Text>
+          </Pressable>
+          <Text style={styles.headerTitle}>Replay</Text>
+          <View style={{ width: 60 }} />
+        </View>
+        <View style={styles.emptyState}>
+          <ActivityIndicator size="large" color={Colors.accent.primary} />
+          <Text style={styles.emptyTitle}>Loading debate...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error || !replayData) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <Pressable onPress={() => router.back()}>
+            <Text style={styles.backButton}>← Back</Text>
+          </Pressable>
           <Text style={styles.headerTitle}>Replay</Text>
           <View style={{ width: 60 }} />
         </View>
         <View style={styles.emptyState}>
           <Text style={styles.emptyEmoji}>🔍</Text>
           <Text style={styles.emptyTitle}>Debate not found</Text>
+          <Text style={styles.errorText}>{error}</Text>
+          <Pressable style={styles.retryButton} onPress={() => router.back()}>
+            <Text style={styles.retryButtonText}>Go Back</Text>
+          </Pressable>
         </View>
       </SafeAreaView>
     );
@@ -128,11 +224,11 @@ export default function ReplayScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <Pressable onPress={() => {}}>
+        <Pressable onPress={() => router.back()}>
           <Text style={styles.backButton}>← Back</Text>
         </Pressable>
         <Text style={styles.headerTitle} numberOfLines={1}>
-          {debate.idea}
+          {replayData.topic}
         </Text>
         <Pressable onPress={showAll}>
           <Text style={styles.showAllText}>Show All</Text>

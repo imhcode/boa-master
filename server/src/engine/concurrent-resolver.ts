@@ -132,8 +132,8 @@ export function resolveCollisions(
         // Mark as clash
         const commonTarget = responses[i].targets.find(t => responses[j].targets.includes(t)) ?? 'unknown';
         clashes.push({
-          agent1: `Agent${i}`,
-          agent2: `Agent${j}`,
+          agent1: responses[i].mentions?.[0] ?? `Agent${i}`,
+          agent2: responses[j].mentions?.[0] ?? `Agent${j}`,
           topic: commonTarget,
         });
       }
@@ -172,6 +172,7 @@ export function addMentionLinks(
   socialGraph: SocialRelation[],
   config: ConcurrentConfig = DEFAULT_CONCURRENT_CONFIG,
   cooldownMap: Map<string, number> = new Map(),
+  sourceAgentName?: string,
 ): AgentMessageWithAwareness {
   // If response already has mentions, don't add more
   if (response.mentions && response.mentions.length > 0) {
@@ -203,7 +204,7 @@ export function addMentionLinks(
   const now = Date.now();
 
   for (const target of shuffled) {
-    const cooldownKey = `unknown-${target}`; // We don't have source agent name here
+    const cooldownKey = `${sourceAgentName ?? 'agent'}-${target}`;
     const lastMention = cooldownMap.get(cooldownKey);
 
     if (lastMention === undefined || now - lastMention >= config.mentionCooldown) {

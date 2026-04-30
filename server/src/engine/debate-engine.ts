@@ -92,7 +92,7 @@ export class DebateEngine {
 
   constructor(config: DebateEngineConfig) {
     this.engineConfig = config.engine ?? DEFAULT_ENGINE_CONFIG;
-    this.llm = createLLMClient(config.llm);
+    this.llm = new ResilientLLMClient(LLM_CONFIG);
   }
 
   // ── Init ──
@@ -308,6 +308,87 @@ export class DebateEngine {
       }
     }
 
+    // ── Reaction Chain (non-streaming): agents reply to mentions ──
+    const spokeThisTurn = new Set<string>([nextAgent.name]);
+    if (concurrentAgents.length > 1) {
+      for (const name of concurrentAgents.filter(a => a.id !== nextAgent.id).map(a => a.name)) {
+        spokeThisTurn.add(name);
+      }
+    }
+
+    let chainDepth = 0;
+    const chainMessages: Array<{ role: 'agent'; name: string; message: string }> = [];
+
+    if (this.concurrentConfig.reactionChainEnabled) {
+      // Collect mentions from primary + concurrent
+      const allMentions: string[] = [];
+      const primaryMentions = this.extractMentions(agentResponse.message);
+      if (primaryMentions.length > 0) allMentions.push(...primaryMentions);
+      for (const resp of concurrentResponses) {
+        if (resp.mentions) allMentions.push(...resp.mentions);
+      }
+      const uniqueMentions = [...new Set(allMentions)];
+      let pendingTargets = uniqueMentions.filter(m => !spokeThisTurn.has(m));
+
+      while (
+        pendingTargets.length > 0 &&
+        chainDepth < this.concurrentConfig.maxReactionChainDepth
+      ) {
+        chainDepth++;
+        if (Math.random() >= this.concurrentConfig.reactionProbability) break;
+
+        const targetName = pendingTargets[0];
+        const targetAgent = this.state.agents.find(
+          a => a.name === targetName || a.name.toLowerCase() === targetName.toLowerCase(),
+        );
+        if (!targetAgent) { pendingTargets = pendingTargets.slice(1); continue; }
+
+        const chainRoomCtx = buildRoomContext(
+          this.state.agents, this.state.user, this.state.session,
+          this.state.topic, this.messages, this.socialGraph, this.roomEvents,
+        );
+        const reactionResp = await this.generateAgentResponseWithAwareness(
+          targetAgent, chainRoomCtx,
+        );
+
+        chainMessages.push({ role: 'agent', name: targetAgent.name, message: reactionResp.message });
+        this.messages.push({ role: 'agent', name: targetAgent.name, message: reactionResp.message });
+        this.updateAfterAgentTurn(targetAgent, reactionResp);
+
+        // Track room events
+        if (reactionResp.mentions?.length) {
+          for (const mentioned of reactionResp.mentions) {
+            this.roomEvents.push({
+              type: 'agent_mention',
+              agents: [targetAgent.name, mentioned],
+              turn: this.state.session.turn,
+              description: `${targetAgent.name} mentioned ${mentioned}`,
+            });
+            this.socialGraph = updateSocialGraph(this.socialGraph, {
+              type: 'agent_mention',
+              agents: [targetAgent.name, mentioned],
+              turn: this.state.session.turn,
+              description: `${targetAgent.name} mentioned ${mentioned}`,
+            });
+          }
+        }
+        if (reactionResp.intent === 'attack' && reactionResp.mentions?.length) {
+          this.roomEvents.push({
+            type: 'clash_between_agents',
+            agents: [targetAgent.name, reactionResp.mentions[0]],
+            turn: this.state.session.turn,
+            description: `${targetAgent.name} clashed with ${reactionResp.mentions[0]}`,
+          });
+        }
+
+        spokeThisTurn.add(targetAgent.name);
+        const newMentions = (reactionResp.mentions ?? []).filter(
+          m => !spokeThisTurn.has(m) && !pendingTargets.includes(m),
+        );
+        pendingTargets = [...pendingTargets.slice(1), ...newMentions];
+      }
+    }
+
     // 10. Update state after agent turn
     this.updateAfterAgentTurn(nextAgent, agentResponse);
 
@@ -485,6 +566,12 @@ export class DebateEngine {
     const persona = this.personaMap.get(nextAgent.name);
     if (!persona) throw new Error(`Persona config not found for: ${nextAgent.name}`);
 
+    // Build room context for social awareness (mentions, inter-agent dynamics)
+    const roomCtx = buildRoomContext(
+      this.state.agents, this.state.user, this.state.session,
+      this.state.topic, this.messages, this.socialGraph, this.roomEvents,
+    );
+
     const promptContext: PromptContext = {
       session: this.state.session,
       user: this.state.user,
@@ -494,6 +581,7 @@ export class DebateEngine {
       lastMessages: this.messages,
       isPremium: this.isPremium,
       language: this.language,
+      roomContext: roomCtx,
     };
 
     const systemPrompt = buildSystemPrompt(persona, promptContext, this.engineConfig);
@@ -531,6 +619,338 @@ export class DebateEngine {
     // Update state after agent turn
     this.updateAfterAgentTurn(nextAgent, { ...parsed, raw: fullMessage });
 
+    // Emit agent_done for primary agent
+    const primaryAgentState = this.state.agents.find(a => a.id === nextAgent.id) ?? nextAgent;
+    yield {
+      type: 'agent_done',
+      agentName: nextAgent.name,
+      message: parsed.message,
+      agent: primaryAgentState,
+    };
+
+    // ── Concurrent agents (room awareness) ──
+    const roomAwarenessEvents: RoomAwarenessEvent[] = [];
+    const concurrentAgents = selectConcurrentAgents(
+      nextAgent, this.state.agents, roomCtx,
+      this.concurrentConfig, this.selfDiscussionTurns,
+    );
+
+    // Track which agents spoke this turn (for reaction chain dedup)
+    const spokeThisTurn = new Set<string>([nextAgent.name]);
+    let secondaryAgents: AgentState[] = [];
+    let concurrentResponses: AgentMessageWithAwareness[] = [];
+
+    if (concurrentAgents.length > 1) {
+      secondaryAgents = concurrentAgents.filter(a => a.id !== nextAgent.id);
+      for (const name of secondaryAgents.map(a => a.name)) {
+        spokeThisTurn.add(name);
+      }
+
+      // Generate responses for secondary agents in parallel
+      const promises = secondaryAgents.map(a => this.generateAgentResponseWithAwareness(a, roomCtx));
+      const concurrentResponses = await Promise.all(promises);
+
+      // Resolve collisions between all responses
+      const primaryAwareness: AgentMessageWithAwareness = {
+        message: parsed.message,
+        emotion: (parsed as any).emotion ?? 'neutral',
+        targets: (parsed as any).targets ?? [],
+        argumentStrength: (parsed as any).argumentStrength ?? 'medium',
+        raw: fullMessage,
+        mentions: parsed.mentions ?? [],
+        replyTo: (parsed as any).replyTo,
+        intent: (parsed as any).intent ?? 'neutral',
+      };
+      const allResponses = [primaryAwareness, ...concurrentResponses];
+      const { responses: resolved, clashes } = resolveCollisions(allResponses, this.concurrentConfig);
+
+      // Track self-discussion
+      this.selfDiscussionTurns++;
+
+      // Stream each concurrent agent's response with staggered delivery
+      for (let i = 0; i < concurrentResponses.length; i++) {
+        const resp = concurrentResponses[i];
+        const respAgent = secondaryAgents[i];
+
+        // Small stagger delay between agents
+        if (i > 0) {
+          const staggerMs = 300 + Math.random() * 1200;
+          await new Promise(r => setTimeout(r, staggerMs));
+        }
+
+        // Emit meta for concurrent agent
+        const updatedAgent = this.state.agents.find(a => a.id === respAgent.id) ?? respAgent;
+        yield {
+          type: 'meta',
+          agent: updatedAgent,
+        };
+
+        // Simulate streaming the concurrent agent's message
+        const msgText = resp.message;
+        const chunkSize = 4;
+        for (let j = 0; j < msgText.length; j += chunkSize) {
+          yield {
+            type: 'text' as const,
+            chunk: msgText.slice(j, j + chunkSize),
+            agentName: respAgent.name,
+          };
+        }
+
+        // Record concurrent agent message
+        this.messages.push({
+          role: 'agent',
+          name: respAgent.name,
+          message: resp.message,
+        });
+
+        // Update state for concurrent agent
+        this.updateAfterAgentTurn(respAgent, resp);
+
+        // Emit agent_done for concurrent agent
+        yield {
+          type: 'agent_done',
+          agentName: respAgent.name,
+          message: resp.message,
+          agent: this.state.agents.find(a => a.id === respAgent.id) ?? respAgent,
+        };
+
+        // Build room awareness events for mentions
+        if (resp.mentions && resp.mentions.length > 0) {
+          for (const mentioned of resp.mentions) {
+            roomAwarenessEvents.push({
+              type: 'agent_mention',
+              data: {
+                source: respAgent.name,
+                target: mentioned,
+                message: resp.message,
+                turn: this.state.session.turn,
+              },
+            });
+          }
+        }
+      }
+
+      // Build clash events
+      for (const clash of clashes) {
+        roomAwarenessEvents.push({
+          type: 'clash_agents',
+          data: {
+            agent1: clash.agent1,
+            agent2: clash.agent2,
+            topic: clash.topic,
+            turn: this.state.session.turn,
+          },
+        });
+
+        this.roomEvents.push({
+          type: 'clash_between_agents',
+          agents: [clash.agent1, clash.agent2],
+          turn: this.state.session.turn,
+          description: `${clash.agent1} and ${clash.agent2} clashed on ${clash.topic}`,
+        });
+      }
+
+      // Check for ally forming signals
+      for (const resp of concurrentResponses) {
+        if ((resp as any).intent === 'support' && resp.mentions && resp.mentions.length > 0) {
+          roomAwarenessEvents.push({
+            type: 'ally_forming',
+            data: {
+              agents: [resp.mentions[0]],
+              reason: 'Mutual support detected',
+              turn: this.state.session.turn,
+            },
+          });
+        }
+      }
+    }
+
+    // ── Reaction Chain: agents reply to mentions without waiting for user ──
+    if (this.concurrentConfig.reactionChainEnabled) {
+      // Collect all mentions from this turn (primary + concurrent)
+      const allMentions: string[] = [];
+      if (parsed.mentions) allMentions.push(...parsed.mentions);
+      for (const resp of concurrentResponses) {
+        if (resp.mentions) allMentions.push(...resp.mentions);
+      }
+      // Deduplicate
+      const uniqueMentions = [...new Set(allMentions)];
+
+      // Track pending mentions for chain (exclude agents that already spoke)
+      let pendingTargets = uniqueMentions.filter(m => !spokeThisTurn.has(m));
+
+      let chainDepth = 0;
+      let totalChainExchanges = 0;
+
+      while (
+        pendingTargets.length > 0 &&
+        chainDepth < this.concurrentConfig.maxReactionChainDepth
+      ) {
+        chainDepth++;
+
+        // Pick up to 1 agent to reply (keep it focused, not chaos)
+        // Probability check — not every mention triggers a reply
+        const shouldReact = Math.random() < this.concurrentConfig.reactionProbability;
+        if (!shouldReact) break;
+
+        // Find the target agent
+        const targetName = pendingTargets[0];
+        const targetAgent = this.state.agents.find(
+          a => a.name === targetName || a.name.toLowerCase() === targetName.toLowerCase(),
+        );
+
+        if (!targetAgent) {
+          pendingTargets = pendingTargets.slice(1);
+          continue;
+        }
+
+        // Rebuild room context with latest state
+        const chainRoomCtx = buildRoomContext(
+          this.state.agents, this.state.user, this.state.session,
+          this.state.topic, this.messages, this.socialGraph, this.roomEvents,
+        );
+
+        // Notify client: reaction chain starting
+        yield {
+          type: 'reaction_chain_start',
+          depth: chainDepth,
+          mentions: pendingTargets,
+        };
+
+        // Cooldown delay
+        const cooldownMs = this.concurrentConfig.reactionCooldownMs + Math.random() * 1000;
+        await new Promise(r => setTimeout(r, cooldownMs));
+
+        // Generate the reaction response
+        const reactionResp = await this.generateAgentResponseWithAwareness(
+          targetAgent, chainRoomCtx,
+        );
+
+        // Stream the reaction
+        yield {
+          type: 'meta',
+          agent: this.state.agents.find(a => a.id === targetAgent.id) ?? targetAgent,
+        };
+
+        const reactMsgText = reactionResp.message;
+        const chunkSize = 4;
+        for (let j = 0; j < reactMsgText.length; j += chunkSize) {
+          yield {
+            type: 'text' as const,
+            chunk: reactMsgText.slice(j, j + chunkSize),
+            agentName: targetAgent.name,
+          };
+        }
+
+        // Record message
+        this.messages.push({
+          role: 'agent',
+          name: targetAgent.name,
+          message: reactionResp.message,
+        });
+
+        // Update state
+        this.updateAfterAgentTurn(targetAgent, reactionResp);
+
+        // Emit done
+        yield {
+          type: 'agent_done',
+          agentName: targetAgent.name,
+          message: reactionResp.message,
+          agent: this.state.agents.find(a => a.id === targetAgent.id) ?? targetAgent,
+        };
+
+        // Track room awareness events
+        if (reactionResp.mentions && reactionResp.mentions.length > 0) {
+          for (const mentioned of reactionResp.mentions) {
+            roomAwarenessEvents.push({
+              type: 'agent_mention',
+              data: {
+                source: targetAgent.name,
+                target: mentioned,
+                message: reactionResp.message,
+                turn: this.state.session.turn,
+              },
+            });
+          }
+
+          this.roomEvents.push({
+            type: 'agent_mention',
+            agents: [targetAgent.name, reactionResp.mentions[0]],
+            turn: this.state.session.turn,
+            description: `${targetAgent.name} mentioned ${reactionResp.mentions[0]}`,
+          });
+          this.socialGraph = updateSocialGraph(this.socialGraph, {
+            type: 'agent_mention',
+            agents: [targetAgent.name, reactionResp.mentions[0]],
+            turn: this.state.session.turn,
+            description: `${targetAgent.name} mentioned ${reactionResp.mentions[0]}`,
+          });
+        }
+
+        // Track clash if intent is attack
+        if (reactionResp.intent === 'attack' && reactionResp.mentions && reactionResp.mentions.length > 0) {
+          roomAwarenessEvents.push({
+            type: 'clash_agents',
+            data: {
+              agent1: targetAgent.name,
+              agent2: reactionResp.mentions[0],
+              topic: reactionResp.targets[0] ?? 'unknown',
+              turn: this.state.session.turn,
+            },
+          });
+        }
+
+        spokeThisTurn.add(targetAgent.name);
+        totalChainExchanges++;
+
+        // Set up next iteration: check if reaction mentions someone new
+        const newMentions = (reactionResp.mentions ?? []).filter(
+          m => !spokeThisTurn.has(m) && !pendingTargets.includes(m),
+        );
+        pendingTargets = [
+          ...pendingTargets.slice(1),  // remove current target
+          ...newMentions,              // add newly mentioned agents
+        ];
+      }
+
+      if (totalChainExchanges > 0) {
+        yield {
+          type: 'reaction_chain_end',
+          depth: chainDepth,
+          totalExchanges: totalChainExchanges,
+        };
+      }
+    }
+
+    // Also build room events from primary agent's mentions/replyTo
+    if (parsed.mentions && parsed.mentions.length > 0) {
+      for (const mentioned of parsed.mentions) {
+        roomAwarenessEvents.push({
+          type: 'agent_mention',
+          data: {
+            source: nextAgent.name,
+            target: mentioned,
+            message: parsed.message,
+            turn: this.state.session.turn,
+          },
+        });
+
+        this.roomEvents.push({
+          type: 'agent_mention',
+          agents: [nextAgent.name, mentioned],
+          turn: this.state.session.turn,
+          description: `${nextAgent.name} mentioned ${mentioned}`,
+        });
+        this.socialGraph = updateSocialGraph(this.socialGraph, {
+          type: 'agent_mention',
+          agents: [nextAgent.name, mentioned],
+          turn: this.state.session.turn,
+          description: `${nextAgent.name} mentioned ${mentioned}`,
+        });
+      }
+    }
+
     // Check special events + end conditions
     const specialEvents = this.checkSpecialEvents();
     const endCheck = shouldEndDebate(this.state, this.engineConfig);
@@ -545,12 +965,13 @@ export class DebateEngine {
       type: 'done',
       result: {
         type: resultType,
-        agent: nextAgent,
+        agent: primaryAgentState,
         agents: this.state.agents,
         user: this.state.user,
         session: this.state.session,
         events: [...(stateResult.events ?? []), ...specialEvents],
         message: parsed.message,
+        roomAwarenessEvents,
       },
     };
   }

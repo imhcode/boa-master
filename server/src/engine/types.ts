@@ -23,6 +23,7 @@ import type {
   LastStandEvent,
   UserActionDto,
 } from '../types/debate.types';
+import type { RoomAwarenessEvent } from './room-awareness.types';
 
 // ── Engine-specific enums ──
 
@@ -81,12 +82,16 @@ export interface TurnResult {
   session?: SessionState;
   events?: EngineEvent[];
   message?: string;               // LLM-generated message
+  roomAwarenessEvents?: RoomAwarenessEvent[];  // inter-agent room events
 }
 
 /** Chunks yielded by processUserMessageStream */
 export type StreamChunk =
   | { type: 'meta'; agent: AgentState }
   | { type: 'text'; chunk: string; agentName: string }
+  | { type: 'agent_done'; agentName: string; message: string; agent: AgentState }
+  | { type: 'reaction_chain_start'; depth: number; mentions: string[] }
+  | { type: 'reaction_chain_end'; depth: number; totalExchanges: number }
   | { type: 'done'; result: TurnResult };
 
 export type EngineEvent =

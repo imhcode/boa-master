@@ -9,6 +9,7 @@ import Colors from '../theme/colors';
 import Spacing from '../theme/spacing';
 import Typography from '../theme/typography';
 import type { DebateMessage } from '../types';
+import MentionHighlight from './MentionHighlight';
 
 // --- Persona color map for avatar backgrounds ---
 const PERSONA_COLORS: Record<string, string> = {
@@ -124,10 +125,14 @@ export default function ChatMessage({ message, isStreaming }: ChatMessageProps) 
             message.clash && styles.clashBubble,
           ]}
         >
-          <Text style={styles.agentText}>
-            {message.message}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            <MentionHighlight
+              content={message.message}
+              style={styles.agentText}
+              agentColors={PERSONA_COLORS}
+            />
             {isStreaming && <Text style={styles.cursor}>|</Text>}
-          </Text>
+          </View>
         </View>
       </View>
     </View>

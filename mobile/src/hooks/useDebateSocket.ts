@@ -145,8 +145,8 @@ export default function useDebateSocket({ debateId, events }: UseDebateSocketOpt
     }) => {
       setState((s) => {
         const lastMsg = s.messages[s.messages.length - 1];
-        // Append to last streaming message if same agent
-        if (lastMsg && lastMsg.role === 'agent' && lastMsg.agentName === data.agent && !s.isTyping) {
+        // Append to last streaming message if same agent (regardless of isTyping state)
+        if (lastMsg && lastMsg.role === 'agent' && lastMsg.agentName === data.agent) {
           const updated = [...s.messages];
           updated[updated.length - 1] = {
             ...lastMsg,

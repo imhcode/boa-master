@@ -7,7 +7,7 @@ import React from 'react';
 import { Text, StyleSheet } from 'react-native';
 
 interface MentionHighlightProps {
-  content: string;
+  content?: string;
   style?: object;
   onMentionPress?: (agentName: string) => void;
   agentColors?: Record<string, string>;
@@ -19,6 +19,11 @@ export default function MentionHighlight({
   onMentionPress,
   agentColors,
 }: MentionHighlightProps) {
+  // Guard: render nothing if content is not available yet (streaming initial state)
+  if (!content) {
+    return null;
+  }
+
   // Parse @mentions from message text
   const parts = content.split(/(@\w[\w\s]*\w|\@\w)/g);
 
