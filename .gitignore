@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+build/
+.expo/
+*.apk
+*.aab
+*.ipa
+
+# Env
+.env
+.env.local
+.env.backup
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Backup files
+*.bak
+*.bak2
+*.bak3
+*.bak4
+*.backup
+*.backup2
+
+# Hermes plans (local only)
+.hermes/plans/
