@@ -259,8 +259,14 @@ export function shouldEndDebate(
     return { ended: true, reason: 'all_allies' };
   }
 
-  // All opponents (user loses)
-  if (state.agents.length > 0 && state.agents.every(a => a.mode === 'opponent')) {
+  // All opponents (user loses) — but NOT if coalition just formed this turn
+  // Coalition is a recoverable event, not an instant loss.
+  // The caller (debate-engine) should skip this check when coalition is active.
+  const activeAgents = state.agents.filter(a => !a.hasUsedLastStand);
+  if (
+    activeAgents.length > 0 &&
+    activeAgents.every(a => a.mode === 'opponent')
+  ) {
     return { ended: true, reason: 'all_opponents' };
   }
 

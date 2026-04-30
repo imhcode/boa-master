@@ -395,21 +395,8 @@ export class DebateEngine {
     // 11. Check for special events
     const specialEvents = this.checkSpecialEvents();
 
-    // 12. Check end conditions
-    const endCheck = shouldEndDebate(this.state, this.engineConfig);
-    if (endCheck.ended) {
-      return {
-        type: 'ended',
-        agent: nextAgent,
-        agents: this.state.agents,
-        user: this.state.user,
-        session: this.state.session,
-        events: [...(result.events ?? []), ...specialEvents],
-        message: agentResponse.message,
-      };
-    }
-
-    // 13. Check for special event types
+    // 12. Check for special event types (BEFORE end conditions)
+    // Coalition should NOT auto-end the debate — it's a recoverable event
     if (specialEvents.some(e => e.type === 'coalition')) {
       return {
         type: 'coalition',
@@ -437,6 +424,20 @@ export class DebateEngine {
     if (specialEvents.some(e => e.type === 'last_stand')) {
       return {
         type: 'last_stand',
+        agent: nextAgent,
+        agents: this.state.agents,
+        user: this.state.user,
+        session: this.state.session,
+        events: [...(result.events ?? []), ...specialEvents],
+        message: agentResponse.message,
+      };
+    }
+
+    // 13. Check end conditions (AFTER special events — coalition already handled above)
+    const endCheck = shouldEndDebate(this.state, this.engineConfig);
+    if (endCheck.ended) {
+      return {
+        type: 'ended',
         agent: nextAgent,
         agents: this.state.agents,
         user: this.state.user,
@@ -952,14 +953,17 @@ export class DebateEngine {
     }
 
     // Check special events + end conditions
+    // Special events FIRST — coalition should NOT auto-end debate
     const specialEvents = this.checkSpecialEvents();
-    const endCheck = shouldEndDebate(this.state, this.engineConfig);
 
     let resultType: TurnResult['type'] = 'normal';
-    if (endCheck.ended) resultType = 'ended';
-    else if (specialEvents.some(e => e.type === 'coalition')) resultType = 'coalition';
+    if (specialEvents.some(e => e.type === 'coalition')) resultType = 'coalition';
     else if (specialEvents.some(e => e.type === 'auto_attack' || e.type === 'auto_attack_telegraph')) resultType = 'auto_attack';
     else if (specialEvents.some(e => e.type === 'last_stand')) resultType = 'last_stand';
+    else {
+      const endCheck = shouldEndDebate(this.state, this.engineConfig);
+      if (endCheck.ended) resultType = 'ended';
+    }
 
     yield {
       type: 'done',
