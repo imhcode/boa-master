@@ -580,6 +580,7 @@ export class DebateEngine {
       topic: this.state.topic,
       mode: this.state.mode,
       lastMessages: this.messages,
+      respondingTo: this.getRespondingTo(nextAgent),
       isPremium: this.isPremium,
       language: this.language,
       roomContext: roomCtx,
@@ -1068,6 +1069,7 @@ export class DebateEngine {
       topic: this.state.topic,
       mode: this.state.mode,
       lastMessages: this.messages,
+      respondingTo: this.getRespondingTo(agent),
       isPremium: this.isPremium,
       language: this.language,
     };
@@ -1102,6 +1104,7 @@ export class DebateEngine {
       topic: this.state.topic,
       mode: this.state.mode,
       lastMessages: this.messages,
+      respondingTo: this.getRespondingTo(agent),
       isPremium: this.isPremium,
       language: this.language,
       roomContext: roomCtx,
@@ -1201,6 +1204,17 @@ export class DebateEngine {
     const raw = await this.llm.generate(standPrompt, systemPrompt);
     const parsed = parseLLMResponse(raw);
     return parsed.message;
+  }
+
+  // ── Private: Get responding-to target for dynamic prompts ──
+
+  private getRespondingTo(currentAgent: AgentState): string | undefined {
+    if (this.messages.length === 0) return undefined;
+    const lastMsg = this.messages[this.messages.length - 1];
+    if (lastMsg.role === 'agent' && lastMsg.name && lastMsg.name !== currentAgent.name) {
+      return lastMsg.name;
+    }
+    return undefined; // last was user or same agent → default to user
   }
 
   // ── Private: Update State After Agent Turn ──

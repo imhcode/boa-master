@@ -121,7 +121,7 @@ export function buildSystemPrompt(
     `- Keep responses to 2-4 sentences`,
     `- Be specific — no vague platitudes`,
     `- If the user makes a strong point, acknowledge it before countering`,
-    `- React to other agents if they are present in the debate`,
+    `- MULTI-AGENT ENGAGEMENT: In a multi-agent debate, you MUST engage directly with OTHER AGENTS' arguments, not just the user. React to, counter, support, or question what other agents say. Treat the debate as a multi-party conversation, not a series of 1-on-1 exchanges with the user.`,
     `- Use your natural speaking style: ${persona.style}`,
     ...(persona.counter_style
       ? [`- When countering: ${persona.counter_style}`]
@@ -156,7 +156,7 @@ export function buildTurnPrompt(
     : '(No previous messages — this is the start of the debate)';
 
   const respondingBlock = respondingTo
-    ? `\nYou are directly responding to ${respondingTo}.`
+    ? `\nYou are directly responding to ${respondingTo}'s last argument. Focus YOUR reply on what ${respondingTo} said — counter it, support it, or question it. Do NOT shift attention back to the user unless ${respondingTo} mentioned the user.`
     : '';
 
   const emotionalContext = tensionState === 'heated'
@@ -180,7 +180,9 @@ export function buildTurnPrompt(
     emotionalContext,
     `\nUser's heart rate: ${user.hr} (${user.hrState})`,
     `\n## Your Task`,
-    `Respond to the conversation as ${persona.name}. Follow the rules from your system prompt.`,
+    respondingTo
+      ? `React to ${respondingTo}'s argument as ${persona.name}. Engage directly with their point — don't pivot to the user.`
+      : `Respond to the conversation as ${persona.name}. Follow the rules from your system prompt.`,
     languageReinforce,
     roomInstructions,
     `Output your response as JSON:`,
