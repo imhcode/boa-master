@@ -6,18 +6,20 @@
 import { router } from 'expo-router';
 import { Tabs } from 'expo-router';
 import { ActivityIndicator, Text, View } from 'react-native';
+import { useEffect } from 'react';
 
 import Colors from '../../src/theme/colors';
 import Spacing from '../../src/theme/spacing';
 import Typography from '../../src/theme/typography';
 import { useAuthStore } from '../../src/store/authStore';
 
-// ─── AuthGuard ────────────────────────────────────────────
-
 function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isChecking } = useAuthStore();
+  const { isAuthenticated, isChecking, hydrate } = useAuthStore();
 
-  // Still hydrating token
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
   if (isChecking) {
     return (
       <View style={styles.loadingContainer}>
