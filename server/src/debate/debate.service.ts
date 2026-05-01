@@ -221,12 +221,15 @@ export class DebateService {
         })),
         session: active.engine.getSessionState(),
         user: active.engine.getUserState(),
-        turns: (turns ?? []).map((t: any) => ({
+        turns: (turns ?? []).map((t: any, i: number) => ({
           id: t.id,
-          role: t.role,
-          agentName: t.agentName ?? t.agent?.name,
+          turnNumber: t.turnNumber ?? i + 1,
           message: t.message ?? t.content,
+          content: t.message ?? t.content,
           type: t.type,
+          turnType: t.role === 'user' ? 'user' : t.role === 'agent' ? 'agent' : (t.type || 'system'),
+          role: t.role,
+          agentName: t.agentName ?? (t.role !== 'user' ? t.role : null),
           strength: t.strength,
           clash: t.clash,
           timestamp: t.timestamp ?? new Date().toISOString(),
