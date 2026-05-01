@@ -18,8 +18,14 @@ export function updateHR(
   user: UserState,
   metrics: InputMetrics,
   config: EngineConfig,
+  avgAgentTension?: number,
 ): { hr: number; state: HrState } {
   let delta = 0;
+
+  // Ambient tension from agent aggression (works even without typing data)
+  if (avgAgentTension !== undefined && avgAgentTension > 30) {
+    delta += Math.round((avgAgentTension - 30) / 10); // +1 per 10 tension above 30
+  }
 
   // Fast typing increases stress
   if (metrics.typingSpeed >= config.hrFastTypingThreshold) {

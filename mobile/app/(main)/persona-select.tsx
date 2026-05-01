@@ -113,13 +113,15 @@ export default function PersonaSelectScreen() {
     setStartError('');
 
     try {
-      const { data } = await apiClient.post<{ id: string; idea: string }>('/debate/start', {
+      const { data } = await apiClient.post<{ id: string; idea: string; userId?: string }>('/debate/start', {
         idea,
         agents: selectedKeys,
         language,
       });
 
-      router.push(`/(main)/debate/${data.id}`);
+      // Pass userId as query param so debate page can use it for WebSocket auth
+      const userIdParam = data.userId ? `?userId=${encodeURIComponent(data.userId)}` : '';
+      router.push(`/(main)/debate/${data.id}${userIdParam}`);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to start debate';
       setStartError(message);

@@ -31,7 +31,8 @@ export * from './prompts';
 export * from './llm-client';
 
 // Resilient LLM (3-layer fallback)
-export * from './resilient-llm';
+export { ResilientLLMClient as ResilientLLMClientAdvanced, createResilientLLMClient } from './resilient-llm';
+export type { ResilientLLMConfig, LLMCallResult } from './resilient-llm';
 
 // Special attacks
 export * from './special-attacks';

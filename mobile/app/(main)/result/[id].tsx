@@ -18,6 +18,7 @@ import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
 import Typography from '../../../src/theme/typography';
 import { useDebateStore } from '../../../src/store/debateStore';
+import apiClient from '../../../src/utils/api';
 import type { AgentState, DebateSession } from '../../../src/types';
 
 import OutcomeBanner from '../../../src/components/OutcomeBanner';
@@ -94,7 +95,61 @@ export default function ResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { debates } = useDebateStore();
 
-  const debate = debates.find((d) => d.id === id) ?? null;
+  const [apiDebate, setApiDebate] = useState<DebateSession | null>(null);
+  const [fetching, setFetching] = useState(false);
+
+  // Store lookup (fast path)
+  const storeDebate = debates.find((d) => d.id === id) ?? null;
+  const debate = storeDebate ?? apiDebate;
+
+  // API fallback when not in store
+  useEffect(() => {
+    if (storeDebate?.result) return;
+    let cancelled = false;
+    setFetching(true);
+    apiClient.get(`/debate/${id}`).then((res) => {
+      if (cancelled) return;
+      const d = res.data as any;
+      if (d?.score) {
+        const mapped: DebateSession = {
+          id: d.id,
+          idea: d.idea ?? '',
+          agents: (d.agents ?? []).map((a: any) => ({
+            id: a.id,
+            name: a.name,
+            tension: a.tension ?? 0,
+            alignment: a.alignment ?? 0,
+            trust: a.trust_to_user ?? a.trust ?? 50,
+            mode: a.mode ?? ((a.alignment ?? 0) > 40 ? 'ally' : (a.alignment ?? 0) < -40 ? 'opponent' : 'neutral'),
+            state: 'neutral',
+            cooldowns: { autoAttackUntil: 0 },
+            config: { aggressiveness: 0.5, patience: 0.5, influencePower: 0.5, style: 'balanced' },
+          })),
+          turns: (d.turns ?? []).map((t: any) => ({
+            id: t.id,
+            role: t.role,
+            message: t.message ?? t.content ?? '',
+            type: t.type ?? 'normal',
+            strength: t.strength ?? 'medium',
+            clash: t.clash ?? false,
+            timestamp: t.created_at ? new Date(t.created_at).getTime() : Date.now(),
+          })),
+          result: {
+            logic: d.score?.logic ?? 0,
+            defense: d.score?.defense ?? 0,
+            consistency: d.score?.consistency ?? 0,
+            xp: d.score?.xp ?? 0,
+            insight: d.score?.insight ?? { strongestArgument: 'N/A', weakestArgument: 'N/A', emotionalSpike: 0 },
+            highlights: d.score?.highlights ?? [],
+          },
+          status: d.status ?? 'finished',
+        };
+        setApiDebate(mapped);
+      }
+    }).catch(() => {}).finally(() => { if (!cancelled) setFetching(false); });
+    return () => { cancelled = true; };
+  }, [id, storeDebate]);
+
   const [displayXp, setDisplayXp] = useState(0);
   const xpAnimDone = useRef(false);
 
@@ -130,16 +185,18 @@ export default function ResultScreen() {
     router.replace('/(main)/debate');
   }, []);
 
-  // --- Not found ---
-  if (!debate || !debate.result) {
+  // --- Not found / Loading ---
+  if (!debate?.result) {
     return (
       <View style={styles.container}>
         <View style={styles.emptyState}>
-          <Text style={styles.emptyEmoji}>&#x1F50D;</Text>
-          <Text style={styles.emptyTitle}>Result Not Found</Text>
-          <Text style={styles.emptyDescription}>
-            This debate result could not be found.
-          </Text>
+          <Text style={styles.emptyEmoji}>{fetching ? '⏳' : '🔍'}</Text>
+          <Text style={styles.emptyTitle}>{fetching ? 'Loading...' : 'Result Not Found'}</Text>
+          {!fetching && (
+            <Text style={styles.emptyDescription}>
+              This debate result could not be found.
+            </Text>
+          )}
           <Pressable style={styles.primaryButton} onPress={handleBackHome}>
             <Text style={styles.primaryButtonText}>Back to Home</Text>
           </Pressable>

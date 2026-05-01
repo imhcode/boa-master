@@ -179,6 +179,11 @@ export function addMentionLinks(
     return response;
   }
 
+  // If the LLM already wrote @name in the message text, skip adding more mentions
+  if (/@\w+/.test(response.message)) {
+    return response;
+  }
+
   // Probabilistic check
   if (Math.random() > config.mentionThreshold) {
     return response;

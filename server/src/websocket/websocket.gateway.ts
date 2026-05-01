@@ -56,6 +56,7 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
 
   private readonly logger = new Logger(WebsocketGateway.name);
   private readonly socketDebateMap = new Map<string, string>();
+  private readonly socketUserMap = new Map<string, string>();
   private readonly typingTimers = new Map<string, NodeJS.Timeout>();
 
   constructor(
@@ -65,8 +66,10 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
 
   // ── Lifecycle ────────────────────────────────────────────────────
 
-  handleConnection(client: Socket): void {
-    this.logger.log(`Client connected: ${client.id}`);
+  async handleConnection(client: Socket): Promise<void> {
+    const userId = await this.getUserId(client);
+    this.socketUserMap.set(client.id, userId);
+    this.logger.log(`Client connected: ${client.id} (userId: ${userId})`);
   }
 
   handleDisconnect(client: Socket): void {
@@ -76,6 +79,7 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
       this.socketDebateMap.delete(client.id);
       this.clearTypingTimer(client.id);
     }
+    this.socketUserMap.delete(client.id);
     this.logger.log(`Client disconnected: ${client.id}`);
   }
 
@@ -133,7 +137,7 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
     this.clearTypingTimer(client.id);
 
     try {
-      const userId = await this.getUserId(client);
+      const userId = this.socketUserMap.get(client.id) ?? 'anonymous';
       const { debateId } = payload;
 
       this.server.to(debateId).emit('debate:typing', { debateId, isTyping: false });
@@ -168,7 +172,7 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
     }
 
     try {
-      const userId = await this.getUserId(client);
+      const userId = this.socketUserMap.get(client.id) ?? 'anonymous';
       const { debateId } = payload;
 
       await this.streamAgentResponse(debateId, userId, {
@@ -238,6 +242,7 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
           debateId,
           agentName: doneAgentName,
           message: chunk.message,
+          agent: chunk.agent,
         });
         // Reset accumulated for next agent
         accumulated = '';
@@ -258,14 +263,6 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
         });
       } else if (chunk.type === 'done') {
         const result = chunk.result;
-        // Signal done
-        this.server.to(debateId).emit('debate:agent:done', {
-          debateId,
-          agentName,
-          // Prefer parsed message from engine (clean message only)
-          message: result?.message ?? accumulated,
-        });
-
         // Emit state updates
         this.emitStateUpdates(debateId, result);
         this.emitSpecialEvents(debateId, result.events);
@@ -424,6 +421,13 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
   // ── Helpers ──────────────────────────────────────────────────────
 
   private async getUserId(client: Socket): Promise<string> {
+    // Priority 1: userId from query param (guest flow — passed from startDebate response)
+    const query = client.handshake.query;
+    if (query.userId && typeof query.userId === 'string' && query.userId !== 'anonymous') {
+      return query.userId;
+    }
+
+    // Priority 2: JWT token from auth handshake
     const auth = client.handshake.auth as Record<string, unknown> | undefined;
     const token = auth?.token as string | undefined;
 
@@ -436,9 +440,8 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
       }
     }
 
-    // Fallback: query param (for testing without auth)
-    const query = client.handshake.query;
-    return (query.userId as string) ?? 'anonymous';
+    // Fallback: anonymous (may cause ownership check to fail)
+    return 'anonymous';
   }
 
   private clearTypingTimer(socketId: string): void {

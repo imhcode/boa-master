@@ -114,7 +114,7 @@ export default function ReplayScreen() {
           id: t.id || `turn-${i}`,
           role: (t.role as DebateMessage['role']) || 'agent',
           agentName: t.agentName,
-          message: t.content || '',
+          message: (t as any).content || t.content || (t as any).message || '',
           type: (t.type as DebateMessage['type']) || 'normal',
           strength: 'medium' as const,
           clash: false,

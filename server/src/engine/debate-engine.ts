@@ -57,6 +57,7 @@ import { buildRoomContext, formatRoomContextForPrompt } from './room-context';
 import { selectConcurrentAgents, resolveCollisions, addMentionLinks } from './concurrent-resolver';
 import type { RoomContext, SocialRelation, RoomEventSnapshot, AgentMessageWithAwareness, ConcurrentConfig, RoomAwarenessEvent } from './room-awareness.types';
 import { DEFAULT_CONCURRENT_CONFIG } from './room-awareness.types';
+import { LLM_CONFIG } from '../config/llm.config';
 
 // ── Types ──
 
@@ -92,7 +93,7 @@ export class DebateEngine {
 
   constructor(config: DebateEngineConfig) {
     this.engineConfig = config.engine ?? DEFAULT_ENGINE_CONFIG;
-    this.llm = new ResilientLLMClient(LLM_CONFIG);
+    this.llm = createLLMClient(LLM_CONFIG);
   }
 
   // ── Init ──
@@ -650,7 +651,7 @@ export class DebateEngine {
 
       // Generate responses for secondary agents in parallel
       const promises = secondaryAgents.map(a => this.generateAgentResponseWithAwareness(a, roomCtx));
-      const concurrentResponses = await Promise.all(promises);
+      concurrentResponses = await Promise.all(promises);
 
       // Resolve collisions between all responses
       const primaryAwareness: AgentMessageWithAwareness = {

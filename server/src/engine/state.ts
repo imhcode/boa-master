@@ -113,7 +113,8 @@ export function applyEvent(
   };
 
   const metrics = event.metrics ?? defaultMetrics;
-  const hrResult = updateHR(state.user, metrics, config);
+  const avgTension = state.agents.reduce((sum, a) => sum + a.tension, 0) / state.agents.length;
+  const hrResult = updateHR(state.user, metrics, config, avgTension);
 
   if (hrResult.hr !== state.user.hr) {
     allEvents.push({

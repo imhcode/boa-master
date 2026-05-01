@@ -51,7 +51,8 @@ import HeartRateDisplay from '../../../src/components/HeartRateDisplay';
 
 interface DebateStateResponse {
   id: string;
-  idea: string;
+  idea?: string;
+  topic?: string;
   status: string;
   agents: Array<{
     id: string;
@@ -119,7 +120,7 @@ const SOCKET_URL = process.env.EXPO_PUBLIC_SOCKET_URL || process.env.EXPO_PUBLIC
 const SOCKET_NS = '/ws';
 
 export default function LiveDebateScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, userId } = useLocalSearchParams<{ id: string; userId?: string }>();
   const {
     currentDebate,
     agents,
@@ -179,7 +180,7 @@ export default function LiveDebateScreen() {
           id: t.id,
           role: t.role as DebateMessage['role'],
           agentName: t.agentName,
-          message: t.message,
+          message: (t as any).content || t.message,
           type: t.type as DebateMessage['type'],
           strength: t.strength as DebateMessage['strength'],
           clash: t.clash,
@@ -187,7 +188,7 @@ export default function LiveDebateScreen() {
         }));
 
         // Populate store using startDebate + manual turns injection
-        startDebate(data.idea, agentStates.map((a) => ({
+        startDebate(data.topic || data.idea || '', agentStates.map((a) => ({
           name: a.name,
           aggressiveness: a.aggressiveness,
           patience: a.patience,
@@ -200,9 +201,15 @@ export default function LiveDebateScreen() {
           addTurn(turn);
         }
 
+        const serverPhase = data.phase as string;
+        const mappedPhase = serverPhase === 'idle' ? 'user_turn'
+          : ['user_turn', 'agent_turn', 'end'].includes(serverPhase)
+            ? serverPhase
+            : 'user_turn';
+
         updateSessionState({
           turn: data.turnCount || fetchedTurns.length,
-          phase: (data.phase as typeof sessionState.phase) || 'user_turn',
+          phase: mappedPhase,
         });
 
         setLoading(false);
@@ -228,7 +235,7 @@ export default function LiveDebateScreen() {
     const socket = io(`${SOCKET_URL}${SOCKET_NS}`, {
       transports: ['websocket'],
       auth: token ? { token } : undefined,
-      query: { debateId: id },
+      query: { debateId: id, ...(userId ? { userId } : {}) },
     });
 
     socketRef.current = socket;
@@ -456,7 +463,7 @@ export default function LiveDebateScreen() {
         highlights: ['You walked out of the debate'],
       });
 
-      router.replace('/(main)/debate');
+      router.replace(`/(main)/result/${id}`);
       return;
     }
 

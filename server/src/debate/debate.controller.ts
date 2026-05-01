@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import {
   Controller,
   Post,
@@ -17,16 +18,22 @@ import { DebateService, StartDebateBody, ActionBody } from './debate.service';
 export class DebateController {
   constructor(private readonly debateService: DebateService) {}
 
+  /** Helper: extract userId from request, generate UUID for unauthenticated guests */
+  private resolveUserId(req: Request): string {
+    return (req.user as any)?.id ?? randomUUID();
+  }
+
   /**
    * Start a new debate session.
    * POST /debate/start
    */
+  @Public()
   @Post('start')
   async start(
     @Req() req: Request,
     @Body() dto: StartDebateBody,
   ) {
-    const userId = (req.user as any).id;
+    const userId = this.resolveUserId(req);
     return this.debateService.startDebate(userId, dto);
   }
 
@@ -35,13 +42,14 @@ export class DebateController {
    * GET /debate/history?page=1&limit=20
    * NOTE: Must be defined before /:id to avoid route conflict.
    */
+  @Public()
   @Get('history')
   async history(
     @Req() req: Request,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
   ) {
-    const userId = (req.user as any).id;
+    const userId = this.resolveUserId(req);
     return this.debateService.getHistory(userId, page, limit);
   }
 
@@ -98,13 +106,14 @@ export class DebateController {
    * User action: counter, defend, calm, or walk_out.
    * POST /debate/:id/action
    */
+  @Public()
   @Post(':id/action')
   async action(
     @Param('id') id: string,
     @Req() req: Request,
     @Body() dto: ActionBody,
   ) {
-    const userId = (req.user as any).id;
+    const userId = this.resolveUserId(req);
     return this.debateService.processAction(id, userId, dto);
   }
 }

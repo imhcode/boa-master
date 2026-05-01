@@ -18,7 +18,7 @@ export class Turn {
   @Column({ type: 'uuid' })
   debate_id: string;
 
-  @Column({ type: 'text', nullable: true })
+  @Column({ type: 'uuid', nullable: true })
   agent_id: string | null;
 
   @Column({ type: 'int' })

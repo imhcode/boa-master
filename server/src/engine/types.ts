@@ -162,20 +162,20 @@ export interface EngineConfig {
 }
 
 export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
-  tensionDecayPerTurn: 3,
+  tensionDecayPerTurn: 1,
   tensionImpactMap: {
-    [TensionEventType.ATTACKED]: 15,
-    [TensionEventType.IGNORED]: 10,
+    [TensionEventType.ATTACKED]: 20,
+    [TensionEventType.IGNORED]: 15,
     [TensionEventType.VALIDATED]: -8,
     [TensionEventType.WIN_CLASH]: -5,
-    [TensionEventType.LOSE_CLASH]: 12,
-    [TensionEventType.COUNTER]: 8,
+    [TensionEventType.LOSE_CLASH]: 15,
+    [TensionEventType.COUNTER]: 12,
     [TensionEventType.DEFEND]: -5,
     [TensionEventType.CALM]: -10,
     [TensionEventType.WALK_OUT]: 0,
-    [TensionEventType.COALITION_ATTACK]: 20,
-    [TensionEventType.AUTO_ATTACK]: 25,
-    [TensionEventType.LAST_STAND]: 30,
+    [TensionEventType.COALITION_ATTACK]: 25,
+    [TensionEventType.AUTO_ATTACK]: 30,
+    [TensionEventType.LAST_STAND]: 35,
   },
   tensionThresholds: { calm: 30, engaged: 70, heated: 100 },
   tensionMultiplierByAggressiveness: true,
@@ -205,7 +205,7 @@ export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
   maxTurns: 30,
   userInactivityTimeout: 30000,
 
-  autoAttackTensionThreshold: 95,
+  autoAttackTensionThreshold: 75,
   autoAttackTrustThreshold: 30,
   autoAttackCooldown: 30000,
   autoAttackMaxPerAgent: 1,

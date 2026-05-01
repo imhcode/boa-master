@@ -81,13 +81,13 @@ export const DEFAULT_CONCURRENT_CONFIG: ConcurrentConfig = {
   maxSimultaneous: 2,
   staggerDelay: [300, 1500],
   collisionResolution: true,
-  mentionThreshold: 0.6,
+  mentionThreshold: 0.25,          // probability 0-1 — default: 0.6 → 0.25 to reduce over-mentioning
   replyProbability: 0.4,
-  maxSelfDiscussionTurns: 2,
-  mentionCooldown: 5000,
+  maxSelfDiscussionTurns: 1,    // default: 2 → 1 to prevent excessive agent-to-agent chat
+  mentionCooldown: 8000,          // ms — default: 5000 → 8000 longer cooldown
   reactionChainEnabled: true,
-  maxReactionChainDepth: 3,
-  reactionProbability: 0.7,
+  maxReactionChainDepth: 1,    // default: 3 → 1 to keep reaction chains short
+  reactionProbability: 0.3,      // default: 0.7 → 0.3 to reduce chain frequency
   reactionCooldownMs: 1500,
 };
 
