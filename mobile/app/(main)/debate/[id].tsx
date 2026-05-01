@@ -5,8 +5,8 @@
 // Connected to backend via REST + WebSocket (socket.io)
 // ============================================================
 
-import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocalSearchParams, router, useNavigation } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalSearchParams, router } from 'expo-router';
 import {
   ActivityIndicator,
   FlatList,
@@ -137,12 +137,6 @@ export default function LiveDebateScreen() {
   const { userState } = useUserStore();
   const { showOverlay, hideOverlay } = useUIStore();
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
-
-  // Hide bottom tab bar on debate screen
-  useLayoutEffect(() => {
-    navigation.setOptions({ tabBarStyle: { display: 'none' } });
-  }, [navigation]);
 
   const [inputText, setInputText] = useState('');
   const [streamingText, setStreamingText] = useState('');

@@ -1,18 +1,16 @@
 // ============================================================
-// BY ONE AYO -- Main Tab Layout
-// Bottom tabs: Debate, History, Leaderboard, Profile
+// BY ONE AYO -- Main Layout (Stack)
+// Root navigator for authenticated area
+// Tabs live inside (tabs)/ route group
 // ============================================================
 
-import { router } from "expo-router";
-import { Tabs } from "expo-router";
-import { ActivityIndicator, Text, View } from "react-native";
-import { useEffect } from "react";
-import { Ionicons } from "@expo/vector-icons";
+import { router } from 'expo-router';
+import { Stack } from 'expo-router';
+import { ActivityIndicator, View } from 'react-native';
+import { useEffect } from 'react';
 
-import Colors from "../../src/theme/colors";
-import Spacing from "../../src/theme/spacing";
-import Typography from "../../src/theme/typography";
-import { useAuthStore } from "../../src/store/authStore";
+import Colors from '../../src/theme/colors';
+import { useAuthStore } from '../../src/store/authStore';
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isChecking, hydrate } = useAuthStore();
@@ -31,7 +29,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
 
   // Redirect if not authenticated
   if (!isAuthenticated) {
-    router.replace("/(auth)/login");
+    router.replace('/(auth)/login');
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={Colors.accent.primary} />
@@ -44,109 +42,35 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
 
 // ─── Main Layout ──────────────────────────────────────────
 
-export default function MainTabLayout() {
+export default function MainLayout() {
   return (
     <AuthGuard>
-      <Tabs
-        screenOptions={{
-          headerShown: false,
-          tabBarStyle: {
-            backgroundColor: Colors.background.secondary,
-            borderTopColor: Colors.border,
-            borderTopWidth: 1,
-            paddingTop: Spacing.sm,
-            paddingBottom: Spacing.md,
-            height: 60 + Spacing.sm + Spacing.md,
-          },
-          tabBarActiveTintColor: Colors.accent.primary,
-          tabBarInactiveTintColor: Colors.text.muted,
-          tabBarLabelStyle: {
-            fontSize: Typography.fontSize.xs,
-            fontWeight: Typography.fontWeight.medium as "500",
-          },
-        }}
-      >
-        <Tabs.Screen
-          name="debate"
-          options={{
-            title: "Debate",
-            tabBarIcon: ({ focused, color, size }) => (
-              <Ionicons
-                name={focused ? "chatbubbles" : "chatbubbles-outline"}
-                size={size}
-                color={color}
-              />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="history"
-          options={{
-            title: "History",
-            tabBarIcon: ({ focused, color, size }) => (
-              <Ionicons
-                name={focused ? "time" : "time-outline"}
-                size={size}
-                color={color}
-              />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="leaderboard"
-          options={{
-            title: "Ranks",
-            tabBarIcon: ({ focused, color, size }) => (
-              <Ionicons
-                name={focused ? "trophy" : "trophy-outline"}
-                size={size}
-                color={color}
-              />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="profile"
-          options={{
-            title: "Profile",
-            tabBarIcon: ({ focused, color, size }) => (
-              <Ionicons
-                name={focused ? "person-circle" : "person-circle-outline"}
-                size={size}
-                color={color}
-              />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="replay"
-          options={{
-            tabBarButton: () => null,
-            tabBarStyle: { display: "none" },
-          }}
-        />
-        <Tabs.Screen
+      <Stack screenOptions={{ headerShown: false }}>
+        {/* Tab navigator (Debate, History, Ranks, Profile) */}
+        <Stack.Screen name="(tabs)" />
+
+        {/* Modal-like screens (no tab bar) */}
+        <Stack.Screen
           name="idea-input"
-          options={{
-            tabBarButton: () => null,
-            tabBarStyle: { display: "none" },
-          }}
+          options={{ presentation: 'card' }}
         />
-        <Tabs.Screen
+        <Stack.Screen
           name="persona-select"
-          options={{
-            tabBarButton: () => null,
-            tabBarStyle: { display: "none" },
-          }}
+          options={{ presentation: 'card' }}
         />
-        <Tabs.Screen
-          name="result"
-          options={{
-            tabBarButton: () => null,
-            tabBarStyle: { display: "none" },
-          }}
+        <Stack.Screen
+          name="debate/[id]"
+          options={{ presentation: 'card', gestureEnabled: false }}
         />
-      </Tabs>
+        <Stack.Screen
+          name="replay/[id]"
+          options={{ presentation: 'card' }}
+        />
+        <Stack.Screen
+          name="result/[id]"
+          options={{ presentation: 'card' }}
+        />
+      </Stack>
     </AuthGuard>
   );
 }
@@ -157,7 +81,7 @@ const styles = {
   loadingContainer: {
     flex: 1,
     backgroundColor: Colors.background.primary,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   } as const,
 };

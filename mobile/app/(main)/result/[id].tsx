@@ -4,8 +4,8 @@
 // Route: /(main)/result/[id]
 // ============================================================
 
-import { useCallback, useLayoutEffect, useEffect, useRef, useState } from 'react';
-import { useLocalSearchParams, router, useNavigation } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocalSearchParams, router } from 'expo-router';
 import {
   Pressable,
   ScrollView,
@@ -93,13 +93,7 @@ const MOCK_BONUSES = [
 
 export default function ResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const navigation = useNavigation();
   const { debates } = useDebateStore();
-
-  // Hide bottom tab bar on result screen
-  useLayoutEffect(() => {
-    navigation.setOptions({ tabBarStyle: { display: 'none' } });
-  }, [navigation]);
 
   const [apiDebate, setApiDebate] = useState<DebateSession | null>(null);
   const [fetching, setFetching] = useState(false);

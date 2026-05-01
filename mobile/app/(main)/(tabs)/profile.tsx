@@ -6,12 +6,12 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import Colors from '../../src/theme/colors';
-import Spacing from '../../src/theme/spacing';
-import Typography from '../../src/theme/typography';
-import { useUserStore } from '../../src/store/userStore';
-import { useUIStore } from '../../src/store/uiStore';
-import { useAuthStore } from '../../src/store/authStore';
+import Colors from '../../../src/theme/colors';
+import Spacing from '../../../src/theme/spacing';
+import Typography from '../../../src/theme/typography';
+import { useUserStore } from '../../../src/store/userStore';
+import { useUIStore } from '../../../src/store/uiStore';
+import { useAuthStore } from '../../../src/store/authStore';
 
 function SettingToggle({
   label,

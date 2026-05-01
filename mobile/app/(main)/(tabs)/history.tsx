@@ -7,10 +7,10 @@
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
-import Colors from '../../src/theme/colors';
-import Spacing from '../../src/theme/spacing';
-import Typography from '../../src/theme/typography';
-import { useHistory, type HistoryDebate } from '../../src/hooks/useHistory';
+import Colors from '../../../src/theme/colors';
+import Spacing from '../../../src/theme/spacing';
+import Typography from '../../../src/theme/typography';
+import { useHistory, type HistoryDebate } from '../../../src/hooks/useHistory';
 
 // ─── Color Maps ─────────────────────────────────────────────
 

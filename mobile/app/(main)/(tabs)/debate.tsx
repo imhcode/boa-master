@@ -6,10 +6,10 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import Colors from '../../src/theme/colors';
-import Spacing from '../../src/theme/spacing';
-import Typography from '../../src/theme/typography';
-import { useUserStore } from '../../src/store/userStore';
+import Colors from '../../../src/theme/colors';
+import Spacing from '../../../src/theme/spacing';
+import Typography from '../../../src/theme/typography';
+import { useUserStore } from '../../../src/store/userStore';
 
 export default function DebateScreen() {
   const { totalDebates, xp } = useUserStore();

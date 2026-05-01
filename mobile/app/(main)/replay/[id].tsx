@@ -3,8 +3,8 @@
 // Read-only replay of past debate with auto-play & manual mode
 // ============================================================
 
-import { useLocalSearchParams, router, useNavigation } from 'expo-router';
-import { useLayoutEffect, useEffect, useRef, useState } from 'react';
+import { useLocalSearchParams, router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -84,13 +84,7 @@ function formatTimestamp(ts: number): string {
 
 export default function ReplayScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const navigation = useNavigation();
   const flatListRef = useRef<FlatList>(null);
-
-  // Hide bottom tab bar on replay screen
-  useLayoutEffect(() => {
-    navigation.setOptions({ tabBarStyle: { display: 'none' } });
-  }, [navigation]);
 
   const [replayData, setReplayData] = useState<ReplayData | null>(null);
   const [messages, setMessages] = useState<DebateMessage[]>([]);

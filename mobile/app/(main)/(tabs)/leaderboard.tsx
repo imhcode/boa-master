@@ -5,9 +5,9 @@
 
 import { View, Text, StyleSheet } from 'react-native';
 
-import Colors from '../../src/theme/colors';
-import Spacing from '../../src/theme/spacing';
-import Typography from '../../src/theme/typography';
+import Colors from '../../../src/theme/colors';
+import Spacing from '../../../src/theme/spacing';
+import Typography from '../../../src/theme/typography';
 
 // Placeholder leaderboard data
 const PLACEHOLDER_ENTRIES = [
