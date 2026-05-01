@@ -879,6 +879,8 @@ export class DebateService {
       await this.turnRepo.remove(existingTurns);
     }
     const agentsMap = new Map(agents.map(a => [a.name, a.id]));
+    // Use DB agent UUIDs (stored at startDebate time) instead of engine IDs (random strings)
+    const agentDbIds = active.agentDbIds ?? new Map<string, string>();
     const alignmentSnap = agents.reduce(
       (acc, a) => ({ ...acc, [a.name]: a.alignment }),
       {} as Record<string, number>,
@@ -886,7 +888,7 @@ export class DebateService {
     const turnEntities = allMessages
       .filter(m => m.role === 'user' || m.role === 'agent')
       .map((msg, i) => {
-        const agentId = msg.role === 'agent' ? (agentsMap.get(msg.name || '') ?? null) : null;
+        const agentId = msg.role === 'agent' ? (agentDbIds.get(msg.name || '') ?? null) : null;
         return this.turnRepo.create({
           debate_id: id,
           agent_id: agentId,

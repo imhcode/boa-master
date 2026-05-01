@@ -37,6 +37,10 @@ interface ActionPayload {
   };
 }
 
+interface EndDebatePayload {
+  debateId: string;
+}
+
 interface TypingPayload {
   debateId: string;
 }
@@ -187,6 +191,39 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
   }
 
   // ── Client → Server: debate:typing ──────────────────────────────
+
+  @SubscribeMessage('debate:end')
+  async handleEndDebate(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: EndDebatePayload,
+  ) {
+    if (!payload?.debateId) {
+      client.emit('debate:error', { message: 'debateId is required' });
+      return;
+    }
+
+    try {
+      const userId = this.socketUserMap.get(client.id) ?? 'anonymous';
+      const debate = await this.debateService.endDebate(payload.debateId, userId);
+
+      // Notify all clients in the room
+      this.server.to(payload.debateId).emit('debate:ended', {
+        debateId: payload.debateId,
+        result: debate,
+      });
+
+      // Clean up socket state
+      client.leave(payload.debateId);
+      this.socketDebateMap.delete(client.id);
+      this.clearTypingTimer(client.id);
+
+      this.logger.log(`Debate ended manually: ${payload.debateId}`);
+    } catch (err) {
+      client.emit('debate:error', {
+        message: err instanceof Error ? err.message : 'Failed to end debate',
+      });
+    }
+  }
 
   @SubscribeMessage('debate:typing')
   handleTyping(
@@ -427,8 +464,13 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
       return query.userId;
     }
 
-    // Priority 2: JWT token from auth handshake
+    // Priority 1.5: userId from auth (for clients that can't set query params)
     const auth = client.handshake.auth as Record<string, unknown> | undefined;
+    if (auth?.userId && typeof auth.userId === 'string' && auth.userId !== 'anonymous') {
+      return auth.userId;
+    }
+
+    // Priority 2: JWT token from auth handshake
     const token = auth?.token as string | undefined;
 
     if (token) {

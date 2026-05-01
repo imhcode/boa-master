@@ -3,6 +3,7 @@ import {
   PrimaryGeneratedColumn,
   Column,
   ManyToOne,
+  JoinColumn,
   CreateDateColumn,
 } from 'typeorm';
 import { Debate } from './debate.entity';
@@ -50,8 +51,10 @@ export class Turn {
   created_at: Date;
 
   @ManyToOne(() => Debate, (debate) => debate.turns)
+  @JoinColumn({ name: 'debate_id' })
   debate: Debate;
 
   @ManyToOne(() => Agent, { nullable: true })
+  @JoinColumn({ name: 'agent_id' })
   agent: Agent | null;
 }
