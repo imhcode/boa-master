@@ -393,7 +393,7 @@ export class BrainstormEngine {
     const output = parseSynthesisResponse(raw);
 
     if (output) {
-      this.session!.output = output as BrainstormOutput;
+      this.session!.output = output as unknown as BrainstormOutput;
 
       // Save synthesis as turn
       const synthesisTurn: BrainstormTurn = {
@@ -405,7 +405,7 @@ export class BrainstormEngine {
       };
       this.session!.turns.push(synthesisTurn);
 
-      yield { type: 'synthesis_done', output: output as BrainstormOutput };
+      yield { type: 'synthesis_done', output: output as unknown as BrainstormOutput };
     } else {
       // Fallback: try with a simpler prompt
       const fallbackPrompt = prompt + '\n\nIMPORTANT: Return ONLY valid JSON, no other text.';
@@ -413,8 +413,8 @@ export class BrainstormEngine {
       const fallbackOutput = parseSynthesisResponse(fallbackRaw);
 
       if (fallbackOutput) {
-        this.session!.output = fallbackOutput as BrainstormOutput;
-        yield { type: 'synthesis_done', output: fallbackOutput as BrainstormOutput };
+        this.session!.output = fallbackOutput as unknown as BrainstormOutput;
+        yield { type: 'synthesis_done', output: fallbackOutput as unknown as BrainstormOutput };
       } else {
         // Last resort: create minimal output
         this.session!.output = {
@@ -527,7 +527,7 @@ export class BrainstormEngine {
 
   // ── Private ──
 
-  private requireSession(): asserts this is { session: BrainstormSession } {
+  private requireSession(): void {
     if (!this.session) throw new Error('BrainstormEngine not initialized. Call init() first.');
   }
 
