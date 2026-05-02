@@ -11,6 +11,7 @@ import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Server, Socket } from 'socket.io';
 import { DebateService, ActionBody } from '../debate/debate.service';
+import { BrainstormService } from '../brainstorm/brainstorm.service';
 import type { RoomAwarenessEvent } from '../engine/room-awareness.types';
 
 // ── Payload Types ───────────────────────────────────────────────────
@@ -45,6 +46,39 @@ interface TypingPayload {
   debateId: string;
 }
 
+// ── Brainstorm Payload Types ───────────────────────────────────
+
+interface BrainstormJoinPayload {
+  brainstormId: string;
+}
+
+interface BrainstormLeavePayload {
+  brainstormId: string;
+}
+
+interface BrainstormReplyPayload {
+  brainstormId: string;
+  text: string;
+}
+
+interface BrainstormContinuePayload {
+  brainstormId: string;
+}
+
+interface BrainstormRevisePayload {
+  brainstormId: string;
+  section: string;
+  instruction: string;
+}
+
+interface BrainstormEndPayload {
+  brainstormId: string;
+}
+
+interface BrainstormSynthesizePayload {
+  brainstormId: string;
+}
+
 // ── Gateway ────────────────────────────────────────────────────────
 
 @WebSocketGateway({
@@ -61,10 +95,12 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
   private readonly logger = new Logger(WebsocketGateway.name);
   private readonly socketDebateMap = new Map<string, string>();
   private readonly socketUserMap = new Map<string, string>();
+  private readonly socketBrainstormMap = new Map<string, string>();
   private readonly typingTimers = new Map<string, NodeJS.Timeout>();
 
   constructor(
     private readonly debateService: DebateService,
+    private readonly brainstormService: BrainstormService,
     private readonly jwtService: JwtService,
   ) {}
 
@@ -82,6 +118,11 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
       client.leave(debateId);
       this.socketDebateMap.delete(client.id);
       this.clearTypingTimer(client.id);
+    }
+    const brainstormId = this.socketBrainstormMap.get(client.id);
+    if (brainstormId) {
+      client.leave(brainstormId);
+      this.socketBrainstormMap.delete(client.id);
     }
     this.socketUserMap.delete(client.id);
     this.logger.log(`Client disconnected: ${client.id}`);
@@ -451,6 +492,192 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
         case 'ally_forming':
           this.server.to(debateId).emit('room:ally_forming', event.data);
           break;
+      }
+    }
+  }
+
+  // ── Brainstorm WebSocket Handlers ──────────────────────────────
+
+  @SubscribeMessage('brainstorm:join')
+  async handleBrainstormJoin(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: BrainstormJoinPayload,
+  ) {
+    if (!payload?.brainstormId) {
+      client.emit('brainstorm:error', { message: 'brainstormId is required' });
+      return;
+    }
+
+    try {
+      await client.join(payload.brainstormId);
+      this.socketBrainstormMap.set(client.id, payload.brainstormId);
+
+      const state = await this.brainstormService.getBrainstorm(payload.brainstormId);
+      client.emit('brainstorm:state', state);
+    } catch (err) {
+      client.emit('brainstorm:error', {
+        message: err instanceof Error ? err.message : 'Failed to join brainstorm',
+      });
+    }
+  }
+
+  @SubscribeMessage('brainstorm:leave')
+  handleBrainstormLeave(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: BrainstormLeavePayload,
+  ) {
+    if (!payload?.brainstormId) return;
+    client.leave(payload.brainstormId);
+    this.socketBrainstormMap.delete(client.id);
+  }
+
+  @SubscribeMessage('brainstorm:reply')
+  async handleBrainstormReply(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: BrainstormReplyPayload,
+  ) {
+    if (!payload?.brainstormId || !payload?.text) {
+      client.emit('brainstorm:error', { message: 'brainstormId and text are required' });
+      return;
+    }
+
+    try {
+      await this.streamBrainstormAction(payload.brainstormId, {
+        type: 'reply',
+        text: payload.text,
+      });
+    } catch (err) {
+      client.emit('brainstorm:error', {
+        message: err instanceof Error ? err.message : 'Failed to process reply',
+      });
+    }
+  }
+
+  @SubscribeMessage('brainstorm:continue')
+  async handleBrainstormContinue(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: BrainstormContinuePayload,
+  ) {
+    if (!payload?.brainstormId) {
+      client.emit('brainstorm:error', { message: 'brainstormId is required' });
+      return;
+    }
+
+    try {
+      await this.streamBrainstormAction(payload.brainstormId, {
+        type: 'continue',
+      });
+    } catch (err) {
+      client.emit('brainstorm:error', {
+        message: err instanceof Error ? err.message : 'Failed to continue brainstorm',
+      });
+    }
+  }
+
+  @SubscribeMessage('brainstorm:revise')
+  async handleBrainstormRevise(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: BrainstormRevisePayload,
+  ) {
+    if (!payload?.brainstormId || !payload?.section || !payload?.instruction) {
+      client.emit('brainstorm:error', { message: 'brainstormId, section, and instruction are required' });
+      return;
+    }
+
+    try {
+      await this.streamBrainstormAction(payload.brainstormId, {
+        type: 'revise',
+        revision: {
+          section: payload.section as any,
+          instruction: payload.instruction,
+        },
+      });
+    } catch (err) {
+      client.emit('brainstorm:error', {
+        message: err instanceof Error ? err.message : 'Failed to process revision',
+      });
+    }
+  }
+
+  @SubscribeMessage('brainstorm:end')
+  async handleBrainstormEnd(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: BrainstormEndPayload,
+  ) {
+    if (!payload?.brainstormId) {
+      client.emit('brainstorm:error', { message: 'brainstormId is required' });
+      return;
+    }
+
+    try {
+      await this.streamBrainstormAction(payload.brainstormId, {
+        type: 'end',
+      });
+
+      client.leave(payload.brainstormId);
+      this.socketBrainstormMap.delete(client.id);
+    } catch (err) {
+      client.emit('brainstorm:error', {
+        message: err instanceof Error ? err.message : 'Failed to end brainstorm',
+      });
+    }
+  }
+
+  // ── Private: Stream Brainstorm Events ─────────────────────────
+
+  private async streamBrainstormAction(
+    brainstormId: string,
+    body: { type: 'continue' | 'reply' | 'revise' | 'end'; text?: string; revision?: any },
+  ): Promise<void> {
+    const stream = this.brainstormService.processAction(brainstormId, body);
+    let accumulated = '';
+
+    for await (const event of stream) {
+      const typed = event as Record<string, unknown>;
+
+      if (typed.type === 'agent_speaking') {
+        this.server.to(brainstormId).emit('brainstorm:agent:speaking', {
+          brainstormId,
+          agentName: typed.agentName,
+          agentRole: typed.agentRole,
+        });
+      } else if (typed.type === 'agent_chunk') {
+        accumulated += String(typed.chunk ?? '');
+        this.server.to(brainstormId).emit('brainstorm:agent:chunk', {
+          brainstormId,
+          agentName: typed.agentName,
+          chunk: typed.chunk,
+        });
+      } else if (typed.type === 'agent_done') {
+        this.server.to(brainstormId).emit('brainstorm:agent:done', {
+          brainstormId,
+          agentName: typed.agentName,
+          agentRole: typed.agentRole,
+          message: accumulated,
+        });
+        accumulated = '';
+      } else if (typed.type === 'phase_change') {
+        this.server.to(brainstormId).emit('brainstorm:phase', {
+          brainstormId,
+          oldPhase: typed.oldPhase,
+          newPhase: typed.newPhase,
+        });
+      } else if (typed.type === 'synthesis_done') {
+        this.server.to(brainstormId).emit('brainstorm:synthesis', {
+          brainstormId,
+          output: typed.output,
+        });
+      } else if (typed.type === 'revision_done') {
+        this.server.to(brainstormId).emit('brainstorm:revision', {
+          brainstormId,
+          revision: typed.revision,
+        });
+      } else if (typed.type === 'brainstorm_ended') {
+        this.server.to(brainstormId).emit('brainstorm:ended', {
+          brainstormId,
+          output: (typed.data as Record<string, unknown>)?.output,
+          revisions: (typed.data as Record<string, unknown>)?.revisions,
+        });
       }
     }
   }

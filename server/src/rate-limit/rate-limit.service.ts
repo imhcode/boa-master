@@ -18,6 +18,8 @@ export interface SubscriptionInfo {
   tier: UserRole;
   debatesUsed: number;
   debatesMax: number;
+  brainstormUsed: number;
+  brainstormMax: number;
   messagesUsed: number;
   messagesMax: number;
   resetAt: Date;
@@ -28,6 +30,12 @@ export interface SubscriptionInfo {
 const DEBATE_LIMITS: Record<UserRole, number> = {
   guest: 3,
   user: 5,
+  premium: Infinity,
+};
+
+const BRAINSTORM_LIMITS: Record<UserRole, number> = {
+  guest: 2,
+  user: 3,
   premium: Infinity,
 };
 
@@ -42,6 +50,7 @@ const MESSAGE_LIMITS: Record<UserRole, number> = {
 @Injectable()
 export class RateLimitService {
   private debateCounters = new Map<string, number>();
+  private brainstormCounters = new Map<string, number>();
   private messageCounters = new Map<string, number>();
 
   // ── Debate Limits ─────────────────────────────────────────────────
@@ -64,6 +73,28 @@ export class RateLimitService {
     const { key } = this.getDailyKey(userId);
     const current = this.debateCounters.get(key) ?? 0;
     this.debateCounters.set(key, current + 1);
+  }
+
+  // ── Brainstorm Limits ──────────────────────────────────────────────
+
+  checkBrainstormLimit(userId: string, role: UserRole): DebateLimitResult {
+    const max = BRAINSTORM_LIMITS[role];
+    const { key, resetAt } = this.getDailyKey(userId);
+
+    const used = this.brainstormCounters.get(key) ?? 0;
+    const remaining = Math.max(0, max - used);
+
+    return {
+      allowed: used < max,
+      remaining,
+      resetAt,
+    };
+  }
+
+  recordBrainstorm(userId: string): void {
+    const { key } = this.getDailyKey(userId);
+    const current = this.brainstormCounters.get(key) ?? 0;
+    this.brainstormCounters.set(key, current + 1);
   }
 
   // ── Message Limits ────────────────────────────────────────────────
@@ -92,6 +123,7 @@ export class RateLimitService {
 
   getSubscriptionInfo(userId: string, role: UserRole): SubscriptionInfo {
     const debateLimit = this.checkDebateLimit(userId, role);
+    const brainstormLimit = this.checkBrainstormLimit(userId, role);
     const messageUsed = this.messageCounters.get(userId) ?? 0;
     const messageMax = MESSAGE_LIMITS[role];
 
@@ -99,6 +131,8 @@ export class RateLimitService {
       tier: role,
       debatesUsed: this.debateCounters.get(this.getDailyKey(userId).key) ?? 0,
       debatesMax: DEBATE_LIMITS[role],
+      brainstormUsed: this.brainstormCounters.get(this.getDailyKey(userId).key) ?? 0,
+      brainstormMax: BRAINSTORM_LIMITS[role],
       messagesUsed: messageUsed,
       messagesMax: messageMax,
       resetAt: debateLimit.resetAt,
@@ -112,22 +146,26 @@ export class RateLimitService {
       {
         tier: 'guest' as UserRole,
         debatesPerDay: 3,
+        brainstormPerDay: 2,
         messagesPerDebate: 100,
         features: ['Basic personas', '1v1 debate', 'Score tracking'],
       },
       {
         tier: 'user' as UserRole,
         debatesPerDay: 5,
+        brainstormPerDay: 3,
         messagesPerDebate: 100,
         features: ['All personas', 'Multi-agent debate', 'History & replay', 'Leaderboard'],
       },
       {
         tier: 'premium' as UserRole,
         debatesPerDay: Infinity,
+        brainstormPerDay: Infinity,
         messagesPerDebate: Infinity,
         features: [
           'Everything in User',
           'Unlimited debates',
+          'Unlimited brainstorms',
           'Unlimited messages',
           'Last Stand events',
           'Video export',

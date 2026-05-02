@@ -8,7 +8,7 @@ import {
 } from 'typeorm';
 import { Debate } from './debate.entity';
 
-export type AgentRole = 'opponent' | 'ally';
+export type AgentRole = 'opponent' | 'ally' | 'facilitator' | 'builder' | 'challenger' | 'innovator';
 export type AgentStyle = 'strategic' | 'aggressive' | 'calm' | 'analytical' | 'emotional';
 
 @Entity('agents')
