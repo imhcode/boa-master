@@ -251,7 +251,14 @@ export class BrainstormService {
         }
 
         // Update debate status
-        await this.debateRepo.update(id, { status: 'ended' });
+        await this.debateRepo.update(id, {
+          status: 'finished',
+          finished_at: new Date(),
+          result: {
+            output: session.output,
+            revisions: session.revisions,
+          },
+        });
 
         // Clean up
         this.activeSessions.delete(id);
@@ -311,15 +318,16 @@ export class BrainstormService {
     });
 
     return debates.map(d => {
-      const output = d.metadata?.output ?? null;
+      const result = d.result as Record<string, unknown> | null;
+      const output = result?.output ?? null;
       return {
         id: d.id,
         idea: d.topic,
-        phase: d.status === 'active' ? 'done' as const : 'done' as const,
-        agentCount: 0, // will need agent count query
+        phase: 'done' as const,
+        agentCount: 0,
         output,
-        createdAt: d.created_at,
-        finishedAt: d.status === 'ended' ? d.updated_at : null,
+        createdAt: d.started_at,
+        finishedAt: d.status === 'finished' ? d.finished_at : null,
       };
     });
   }
@@ -333,9 +341,9 @@ export class BrainstormService {
     const session = active.engine.end();
 
     await this.debateRepo.update(id, {
-      status: 'ended',
-      metadata: {
-        ...(this.debateRepo.findOne({ where: { id } })?.then(d => d?.metadata) ?? {}),
+      status: 'finished',
+      finished_at: new Date(),
+      result: {
         output: session.output,
         revisions: session.revisions,
       },
@@ -418,8 +426,9 @@ export class BrainstormService {
       order: { created_at: 'ASC' },
     });
 
-    const output = debate.metadata?.output ?? null;
-    const revisions = debate.metadata?.revisions ?? [];
+    const result = debate.result as Record<string, unknown> | null;
+    const output = result?.output ?? null;
+    const revisions = result?.revisions ?? [];
 
     return {
       id: debate.id,
