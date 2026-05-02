@@ -11,6 +11,7 @@ import { LeaderboardModule } from './leaderboard/leaderboard.module';
 import { WebsocketModule } from './websocket/websocket.module';
 import { RateLimitModule } from './rate-limit/rate-limit.module';
 import { HealthModule } from './common/health/health.module';
+import { BrainstormModule } from './brainstorm/brainstorm.module';
 import { EmailModule } from './email/email.module';
 
 @Module({
@@ -38,6 +39,7 @@ import { EmailModule } from './email/email.module';
     WebsocketModule,
     RateLimitModule,
     HealthModule,
+    BrainstormModule,
     EmailModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],

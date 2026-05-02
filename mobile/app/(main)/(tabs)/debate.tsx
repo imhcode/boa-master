@@ -70,7 +70,7 @@ export default function DebateScreen() {
           <Text style={styles.quickActionEmoji}>🎯</Text>
           <Text style={styles.quickActionText}>Player vs Player</Text>
         </Pressable>
-        <Pressable style={styles.quickAction}>
+        <Pressable style={styles.quickAction} onPress={() => router.push('/(main)/brainstorm-input')}>
           <Text style={styles.quickActionEmoji}>👥</Text>
           <Text style={styles.quickActionText}>Brainstorming Idea</Text>
         </Pressable>

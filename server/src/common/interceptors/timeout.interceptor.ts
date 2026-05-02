@@ -13,6 +13,8 @@ import { catchError, timeout } from 'rxjs/operators';
 const TIMEOUT_CONFIG: Array<{ pattern: RegExp; timeoutMs: number }> = [
   { pattern: /\/debate\/(start|action|message)/, timeoutMs: 60_000 }, // LLM calls
   { pattern: /\/debate\/replay/, timeoutMs: 45_000 },
+  { pattern: /\/brainstorm\/(start|history)/, timeoutMs: 120_000 }, // brainstorm start (no UUID)
+  { pattern: /\/brainstorm\/[^/]+\/(action|synthesize|continue|end)/, timeoutMs: 120_000 }, // brainstorm with UUID
   { pattern: /\/history/, timeoutMs: 15_000 },
   { pattern: /\/leaderboard/, timeoutMs: 15_000 },
   { pattern: /\/persona/, timeoutMs: 10_000 },

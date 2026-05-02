@@ -299,3 +299,147 @@ export interface RoomUpdateEvent {
   participants: Participant[];
   socialGraph: SocialRelation[];
 }
+
+// ============================================================
+// Brainstorm Types
+// ============================================================
+
+export type BrainstormPhase = 'opening' | 'discussion' | 'synthesizing' | 'revision' | 'ended';
+export type BrainstormAgentRole = 'divergent' | 'convergent' | 'critical' | 'pragmatic' | 'creative' | 'analytical';
+
+export interface BrainstormAgent {
+  id: string;
+  name: string;
+  role: BrainstormAgentRole;
+  config: {
+    aggressiveness: number;
+    patience: number;
+    influence_power: number;
+    style: string;
+  };
+}
+
+export interface BrainstormOutput {
+  coreIdea: string[];
+  strengths: string[];
+  weaknesses: string[];
+  opportunities: string[];
+  risks: string[];
+  nextSteps: string[];
+}
+
+export type BrainstormOutputSection = keyof BrainstormOutput;
+
+export interface BrainstormRevision {
+  section: BrainstormOutputSection;
+  instruction: string;
+  original: string[];
+  revised: string[];
+  timestamp: number;
+}
+
+export interface BrainstormTurn {
+  id: string;
+  role: 'user' | 'agent' | 'synthesis';
+  agentName?: string;
+  agentRole?: BrainstormAgentRole;
+  message: string;
+  phase: BrainstormPhase;
+  timestamp: number;
+}
+
+export interface BrainstormSession {
+  id: string;
+  idea: string;
+  focus?: string;
+  language: Language;
+  phase: BrainstormPhase;
+  agents: BrainstormAgent[];
+  turns: BrainstormTurn[];
+  output: BrainstormOutput | null;
+  revisions: BrainstormRevision[];
+  currentTurn: number;
+  maxTurns: number;
+}
+
+export interface BrainstormHistoryItem {
+  id: string;
+  idea: string;
+  createdAt: string;
+  phase: string;
+  agentCount: number;
+  hasOutput: boolean;
+}
+
+// --- Brainstorm API Types ---
+
+export interface StartBrainstormRequest {
+  idea: string;
+  agents: string[];
+  focus?: string;
+  language?: Language;
+}
+
+export interface StartBrainstormResponse {
+  id: string;
+  idea: string;
+  agents: BrainstormAgent[];
+  status: string;
+}
+
+// --- Brainstorm WebSocket Events ---
+
+export interface BrainstormStateEvent {
+  id: string;
+  idea: string;
+  focus?: string;
+  language: string;
+  phase: BrainstormPhase;
+  agents: BrainstormAgent[];
+  turns: BrainstormTurn[];
+  output: BrainstormOutput | null;
+  revisions: BrainstormRevision[];
+  currentTurn: number;
+  maxTurns: number;
+}
+
+export interface BrainstormAgentSpeakingEvent {
+  brainstormId: string;
+  agentName: string;
+  agentRole: BrainstormAgentRole;
+}
+
+export interface BrainstormAgentChunkEvent {
+  brainstormId: string;
+  agentName: string;
+  chunk: string;
+}
+
+export interface BrainstormAgentDoneEvent {
+  brainstormId: string;
+  agentName: string;
+  agentRole: BrainstormAgentRole;
+  message: string;
+}
+
+export interface BrainstormPhaseChangeEvent {
+  brainstormId: string;
+  oldPhase: BrainstormPhase;
+  newPhase: BrainstormPhase;
+}
+
+export interface BrainstormSynthesisEvent {
+  brainstormId: string;
+  output: BrainstormOutput;
+}
+
+export interface BrainstormRevisionEvent {
+  brainstormId: string;
+  revision: BrainstormRevision;
+}
+
+export interface BrainstormEndedEvent {
+  brainstormId: string;
+  output: BrainstormOutput | null;
+  revisions: BrainstormRevision[];
+}

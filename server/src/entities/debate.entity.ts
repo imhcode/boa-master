@@ -10,7 +10,7 @@ import { User } from './user.entity';
 import { Agent } from './agent.entity';
 import { Turn } from './turn.entity';
 
-export type DebateMode = '1v1' | '1v2' | '2v2';
+export type DebateMode = '1v1' | '1v2' | '2v2' | 'brainstorm';
 export type DebateStatus = 'waiting' | 'active' | 'paused' | 'finished' | 'cancelled';
 
 @Entity('debates')
@@ -21,7 +21,7 @@ export class Debate {
   @Column({ type: 'uuid' })
   user_id: string;
 
-  @Column({ type: 'enum', enum: ['1v1', '1v2', '2v2'], default: '1v1' })
+  @Column({ type: 'enum', enum: ['1v1', '1v2', '2v2', 'brainstorm'], default: '1v1' })
   mode: DebateMode;
 
   @Column({ type: 'text' })

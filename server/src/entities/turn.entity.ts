@@ -9,7 +9,7 @@ import {
 import { Debate } from './debate.entity';
 import { Agent } from './agent.entity';
 
-export type TurnType = 'user' | 'agent' | 'system' | 'auto_attack' | 'last_stand';
+export type TurnType = 'user' | 'agent' | 'system' | 'auto_attack' | 'last_stand' | 'brainstorm_agent' | 'brainstorm_user' | 'synthesis' | 'revision';
 
 @Entity('turns')
 export class Turn {
@@ -30,7 +30,7 @@ export class Turn {
 
   @Column({
     type: 'enum',
-    enum: ['user', 'agent', 'system', 'auto_attack', 'last_stand'],
+    enum: ['user', 'agent', 'system', 'auto_attack', 'last_stand', 'brainstorm_agent', 'brainstorm_user', 'synthesis', 'revision'],
     name: 'turn_type',
   })
   turn_type: TurnType;
