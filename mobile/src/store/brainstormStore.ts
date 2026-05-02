@@ -212,7 +212,8 @@ export const useBrainstormStore = create<BrainstormStore>((set, get) => ({
             currentTurn: state.currentSession.currentTurn + 1,
           }
         : null,
-      activeAgentName: null,
+      // Keep activeAgentName so typing indicator persists during batch gap
+      // It will be cleared by brainstorm:batch:done event
       streamingBuffer: '',
     }));
   },

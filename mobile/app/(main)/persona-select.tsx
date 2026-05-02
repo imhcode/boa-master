@@ -4,8 +4,8 @@
 // Receives idea from route params (idea-input screen)
 // ============================================================
 
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -18,27 +18,27 @@ import {
   Text,
   TextInput,
   View,
-} from 'react-native';
+} from "react-native";
 
-import Colors from '../../src/theme/colors';
-import Spacing from '../../src/theme/spacing';
-import Typography from '../../src/theme/typography';
-import { PERSONAS, type PersonaConfig } from '../../src/data/personas';
-import PersonaCard from '../../src/components/PersonaCard';
-import DifficultyBadge from '../../src/components/DifficultyBadge';
-import { apiClient } from '../../src/utils/api';
-import { useUIStore } from '../../src/store/uiStore';
+import Colors from "../../src/theme/colors";
+import Spacing from "../../src/theme/spacing";
+import Typography from "../../src/theme/typography";
+import { PERSONAS, type PersonaConfig } from "../../src/data/personas";
+import PersonaCard from "../../src/components/PersonaCard";
+import DifficultyBadge from "../../src/components/DifficultyBadge";
+import { apiClient } from "../../src/utils/api";
+import { useUIStore } from "../../src/store/uiStore";
 
 // --- Filter tabs ---
 
-type FilterTab = 'all' | 'easy' | 'medium' | 'hard' | 'premium';
+type FilterTab = "all" | "easy" | "medium" | "hard" | "premium";
 
 const FILTER_TABS: { key: FilterTab; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'easy', label: 'Easy' },
-  { key: 'medium', label: 'Medium' },
-  { key: 'hard', label: 'Hard' },
-  { key: 'premium', label: 'Premium' },
+  { key: "all", label: "All" },
+  { key: "easy", label: "Easy" },
+  { key: "medium", label: "Medium" },
+  { key: "hard", label: "Hard" },
+  { key: "premium", label: "Premium" },
 ];
 
 const MAX_AGENTS = 3;
@@ -47,9 +47,9 @@ const MAX_AGENTS = 3;
 
 function matchesFilter(persona: PersonaConfig, tab: FilterTab): boolean {
   switch (tab) {
-    case 'all':
+    case "all":
       return true;
-    case 'premium':
+    case "premium":
       return persona.is_premium;
     default:
       return persona.difficulty === tab;
@@ -72,19 +72,19 @@ export default function PersonaSelectScreen() {
   const params = useLocalSearchParams<{ idea?: string }>();
   const language = useUIStore((s) => s.language);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [activeTab, setActiveTab] = useState<FilterTab>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<FilterTab>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState('');
+  const [startError, setStartError] = useState("");
 
   // Redirect if no idea provided
   useEffect(() => {
     if (!params.idea) {
-      router.replace('/(main)/idea-input');
+      router.replace("/(main)/idea-input");
     }
   }, [params.idea]);
 
-  const idea = params.idea || '';
+  const idea = params.idea || "";
 
   const filteredPersonas = useMemo(() => {
     return PERSONAS.filter(
@@ -110,20 +110,27 @@ export default function PersonaSelectScreen() {
     const selectedKeys = Array.from(selected);
 
     setStarting(true);
-    setStartError('');
+    setStartError("");
 
     try {
-      const { data } = await apiClient.post<{ id: string; idea: string; userId?: string }>('/debate/start', {
+      const { data } = await apiClient.post<{
+        id: string;
+        idea: string;
+        userId?: string;
+      }>("/debate/start", {
         idea,
         agents: selectedKeys,
         language,
       });
 
       // Pass userId as query param so debate page can use it for WebSocket auth
-      const userIdParam = data.userId ? `?userId=${encodeURIComponent(data.userId)}` : '';
+      const userIdParam = data.userId
+        ? `?userId=${encodeURIComponent(data.userId)}`
+        : "";
       router.push(`/(main)/debate/${data.id}${userIdParam}`);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to start debate';
+      const message =
+        err instanceof Error ? err.message : "Failed to start debate";
       setStartError(message);
     } finally {
       setStarting(false);
@@ -132,7 +139,7 @@ export default function PersonaSelectScreen() {
 
   const handleEditIdea = () => {
     router.push({
-      pathname: '/(main)/idea-input' as const,
+      pathname: "/(main)/idea-input" as const,
       params: { idea },
     });
   };
@@ -142,9 +149,12 @@ export default function PersonaSelectScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <StatusBar barStyle="light-content" backgroundColor={Colors.background.primary} />
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor={Colors.background.primary}
+      />
 
       {/* Header */}
       <View style={styles.header}>
@@ -162,7 +172,11 @@ export default function PersonaSelectScreen() {
         <View style={styles.ideaPreviewLabel}>
           <Text style={styles.ideaPreviewEmoji}>💬</Text>
           <Text style={styles.ideaPreviewLabelText}>Your idea</Text>
-          <Pressable onPress={handleEditIdea} style={styles.editButton} hitSlop={8}>
+          <Pressable
+            onPress={handleEditIdea}
+            style={styles.editButton}
+            hitSlop={8}
+          >
             <Text style={styles.editButtonText}>Edit</Text>
           </Pressable>
         </View>
@@ -172,7 +186,7 @@ export default function PersonaSelectScreen() {
       </View>
 
       {/* Search bar */}
-      <View style={styles.searchContainer}>
+      {/*<View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
           placeholder="Search by name, title, or category..."
@@ -182,23 +196,23 @@ export default function PersonaSelectScreen() {
           autoCorrect={false}
           returnKeyType="search"
         />
-      </View>
+      </View>*/}
 
-      {startError ? <Text style={styles.startErrorText}>{startError}</Text> : null}
+      {startError ? (
+        <Text style={styles.startErrorText}>{startError}</Text>
+      ) : null}
 
       {/* Filter tabs */}
       <ScrollView
         horizontal
+        style={{ maxHeight: 40 }}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.tabsRow}
       >
         {FILTER_TABS.map((tab) => (
           <Pressable
             key={tab.key}
-            style={[
-              styles.tab,
-              activeTab === tab.key && styles.tabActive,
-            ]}
+            style={[styles.tab, activeTab === tab.key && styles.tabActive]}
             onPress={() => setActiveTab(tab.key)}
           >
             <Text
@@ -219,9 +233,7 @@ export default function PersonaSelectScreen() {
           <Text style={styles.selectionText}>
             {selected.size} of {MAX_AGENTS} selected
           </Text>
-          {isAtLimit && (
-            <Text style={styles.limitText}>— limit reached</Text>
-          )}
+          {isAtLimit && <Text style={styles.limitText}>— limit reached</Text>}
         </View>
         {selected.size > 0 && (
           <Pressable onPress={() => setSelected(new Set())}>
@@ -272,7 +284,7 @@ export default function PersonaSelectScreen() {
             <ActivityIndicator color={Colors.text.primary} />
           ) : (
             <Text style={styles.startButtonText}>
-              Start Debate{selected.size > 0 ? ` (${selected.size})` : ''}
+              Start Debate{selected.size > 0 ? ` (${selected.size})` : ""}
             </Text>
           )}
         </Pressable>
@@ -302,7 +314,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: Typography.fontSize.title,
-    fontWeight: Typography.fontWeight.bold as '700',
+    fontWeight: Typography.fontWeight.bold as "700",
     color: Colors.text.primary,
   },
   headerSubtitle: {
@@ -314,16 +326,16 @@ const styles = StyleSheet.create({
   // Idea Preview
   ideaPreview: {
     marginHorizontal: Spacing.lg,
-    backgroundColor: Colors.accent.primary + '10',
+    backgroundColor: Colors.accent.primary + "10",
     borderRadius: 12,
     padding: Spacing.md,
     marginBottom: Spacing.sm,
     borderWidth: 1,
-    borderColor: Colors.accent.primary + '25',
+    borderColor: Colors.accent.primary + "25",
   },
   ideaPreviewLabel: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: Spacing.xs,
   },
   ideaPreviewEmoji: {
@@ -333,7 +345,7 @@ const styles = StyleSheet.create({
   ideaPreviewLabelText: {
     fontSize: Typography.fontSize.xs,
     color: Colors.text.muted,
-    textTransform: 'uppercase',
+    textTransform: "uppercase",
     letterSpacing: 0.5,
     flex: 1,
   },
@@ -344,7 +356,7 @@ const styles = StyleSheet.create({
   editButtonText: {
     fontSize: Typography.fontSize.xs,
     color: Colors.accent.primary,
-    fontWeight: Typography.fontWeight.medium as '500',
+    fontWeight: Typography.fontWeight.medium as "500",
   },
   ideaPreviewText: {
     fontSize: Typography.fontSize.md,
@@ -394,30 +406,30 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: Typography.fontSize.sm,
-    fontWeight: Typography.fontWeight.medium as '500',
+    fontWeight: Typography.fontWeight.medium as "500",
     color: Colors.text.secondary,
   },
   tabLabelActive: {
     color: Colors.text.primary,
-    fontWeight: Typography.fontWeight.semibold as '600',
+    fontWeight: Typography.fontWeight.semibold as "600",
   },
 
   // Selection bar
   selectionBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: Spacing.lg,
     marginBottom: Spacing.sm,
   },
   selectionInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   selectionText: {
     fontSize: Typography.fontSize.md,
     color: Colors.accent.primary,
-    fontWeight: Typography.fontWeight.semibold as '600',
+    fontWeight: Typography.fontWeight.semibold as "600",
   },
   limitText: {
     fontSize: Typography.fontSize.sm,
@@ -441,8 +453,8 @@ const styles = StyleSheet.create({
 
   // Empty state
   emptyState: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingVertical: Spacing.xxl * 2,
   },
   emptyEmoji: {
@@ -451,7 +463,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: Typography.fontSize.lg,
-    fontWeight: Typography.fontWeight.semibold as '600',
+    fontWeight: Typography.fontWeight.semibold as "600",
     color: Colors.text.primary,
     marginBottom: Spacing.xs,
   },
@@ -476,14 +488,14 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent.primary,
     paddingVertical: Spacing.md,
     borderRadius: 12,
-    alignItems: 'center',
+    alignItems: "center",
   },
   buttonDisabled: {
     opacity: 0.4,
   },
   startButtonText: {
     fontSize: Typography.fontSize.lg,
-    fontWeight: Typography.fontWeight.semibold as '600',
+    fontWeight: Typography.fontWeight.semibold as "600",
     color: Colors.text.primary,
   },
 });

@@ -11,6 +11,7 @@ import {
 import { Request } from 'express';
 import { Public } from '../auth/public.decorator';
 import { BrainstormService, StartBrainstormBody, BrainstormActionBody } from './brainstorm.service';
+import type { BrainstormStreamEvent } from '../engine/brainstorm-engine';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
 
 @Controller('brainstorm')
@@ -87,7 +88,7 @@ export class BrainstormController {
   ) {
     const userId = this.resolveUserId(req);
     // For non-streaming REST: collect all events and return final state
-    const events: Record<string, unknown>[] = [];
+    const events: BrainstormStreamEvent[] = [];
     const generator = this.brainstormService.processAction(id, body);
     for await (const event of generator) {
       events.push(event);
@@ -117,7 +118,7 @@ export class BrainstormController {
   @Public()
   @Post(':id/synthesize')
   async synthesize(@Param('id') id: string) {
-    const events: Record<string, unknown>[] = [];
+    const events: BrainstormStreamEvent[] = [];
     const generator = this.brainstormService.synthesize(id);
     for await (const event of generator) {
       events.push(event);

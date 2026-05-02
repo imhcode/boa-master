@@ -10,6 +10,7 @@ import {
   Dimensions,
   FlatList,
   KeyboardAvoidingView,
+  LayoutChangeEvent,
   Platform,
   Pressable,
   ScrollView,
@@ -86,7 +87,6 @@ interface RevisionPayload {
 
 const SOCKET_URL = process.env.EXPO_PUBLIC_SOCKET_URL || process.env.EXPO_PUBLIC_WS_URL || 'http://localhost:3000';
 const SOCKET_NS = '/ws';
-const SCREEN_WIDTH = Dimensions.get('window').width;
 
 // --- Helpers ---
 
@@ -121,11 +121,38 @@ function PhaseBadge({ phase }: { phase: BrainstormPhase }) {
 // --- Typing Indicator ---
 
 function TypingIndicator({ agentName }: { agentName: string }) {
+  const [dotCount, setDotCount] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setDotCount((c) => (c + 1) % 4);
+    }, 400);
+    return () => clearInterval(interval);
+  }, []);
+
   return (
     <View style={styles.typingContainer}>
+      <View style={styles.agentAvatar}>
+        <Text style={styles.agentAvatarText}>
+          {agentName ? agentName[0] : '?'}
+        </Text>
+      </View>
       <View style={styles.typingBubble}>
-        <Text style={styles.typingName}>{agentName}</Text>
-        <Text style={styles.typingDots}>● ● ●</Text>
+        {agentName && <Text style={styles.typingName}>{agentName}</Text>}
+        {!agentName && (
+          <Text style={styles.typingName}>Sedang berpikir</Text>
+        )}
+        <View style={styles.typingDotsRow}>
+          {[0, 1, 2].map((i) => (
+            <View
+              key={i}
+              style={[
+                styles.typingDot,
+                i <= dotCount && styles.typingDotActive,
+              ]}
+            />
+          ))}
+        </View>
       </View>
     </View>
   );
@@ -160,22 +187,24 @@ function ChatMessage({
           </Text>
         </View>
       )}
-      <View
-        style={[
-          styles.messageBubble,
-          isUser ? styles.userBubble : styles.agentBubble,
-          isStreaming && styles.streamingBubble,
-        ]}
-      >
-        {!isUser && !isSynthesis && (
-          <Text style={styles.agentName}>{turn.agentName}</Text>
-        )}
-        <Text style={[styles.messageText, isUser && styles.userMessageText]}>
-          {turn.message}
-        </Text>
-        {isStreaming && (
-          <Text style={styles.streamingCursor}>▊</Text>
-        )}
+      <View style={styles.messageBubbleWrap}>
+        <View
+          style={[
+            styles.messageBubble,
+            isUser ? styles.userBubble : styles.agentBubble,
+            isStreaming && styles.streamingBubble,
+          ]}
+        >
+          {!isUser && !isSynthesis && (
+            <Text style={styles.agentName}>{turn.agentName}</Text>
+          )}
+          <Text style={[styles.messageText, isUser && styles.userMessageText]}>
+            {turn.message}
+          </Text>
+          {isStreaming && (
+            <Text style={styles.streamingCursor}>▊</Text>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -389,7 +418,15 @@ export default function LiveBrainstormScreen() {
     // Brainstorm ended
     socket.on('brainstorm:ended', () => {
       console.log('[BS-WS] ended');
+      setStreaming(false);
       setPhase('ended');
+    });
+
+    // Batch done — all agents in this stream cycle finished
+    socket.on('brainstorm:batch:done', () => {
+      console.log('[BS-WS] batch done');
+      setStreaming(false);
+      setActiveAgent(null);
     });
 
     return () => {
@@ -418,11 +455,15 @@ export default function LiveBrainstormScreen() {
     addUserTurn(text);
     inputRef.current?.blur();
 
+    // Immediately show thinking state
+    setStreaming(true);
+    setActiveAgent(null);
+
     socketRef.current?.emit('brainstorm:reply', {
       brainstormId: id,
       text,
     });
-  }, [inputText, isStreaming, id, addUserTurn]);
+  }, [inputText, isStreaming, id, addUserTurn, setActiveAgent, setStreaming]);
 
   // --- Request synthesize ---
   const handleSynthesize = useCallback(() => {
@@ -434,10 +475,16 @@ export default function LiveBrainstormScreen() {
 
   // --- Request continue ---
   const handleContinue = useCallback(() => {
+    if (isStreaming) return;
+
+    // Show thinking state immediately
+    setStreaming(true);
+    setActiveAgent(null);
+
     socketRef.current?.emit('brainstorm:continue', {
       brainstormId: id,
     });
-  }, [id]);
+  }, [id, isStreaming, setActiveAgent, setStreaming]);
 
   // --- Request revision ---
   const handleRevise = useCallback(
@@ -459,7 +506,10 @@ export default function LiveBrainstormScreen() {
 
   // --- Build chat data ---
   const chatData = useMemo(() => {
-    const items: Array<{ type: 'message'; data: BrainstormTurn } | { type: 'typing' }> = [];
+    const items: Array<
+      | { type: 'message'; data: BrainstormTurn }
+      | { type: 'typing'; agentName?: string | null }
+    > = [];
 
     for (const t of turns) {
       items.push({ type: 'message', data: t });
@@ -480,9 +530,12 @@ export default function LiveBrainstormScreen() {
       });
     }
 
-    // Show typing indicator
-    if (isStreaming && !streamingBuffer && activeAgentName) {
-      items.push({ type: 'typing' });
+    // Show typing indicator — even before agent name is known
+    if (isStreaming && !streamingBuffer) {
+      items.push({
+        type: 'typing' as const,
+        agentName: activeAgentName,
+      });
     }
 
     return items;
@@ -490,9 +543,12 @@ export default function LiveBrainstormScreen() {
 
   // --- Render ---
   const renderChatItem = useCallback(
-    (item: { type: 'message'; data: BrainstormTurn } | { type: 'typing' }) => {
+    (item:
+      | { type: 'message'; data: BrainstormTurn }
+      | { type: 'typing'; agentName?: string | null }
+    ) => {
       if (item.type === 'typing') {
-        return <TypingIndicator agentName={activeAgentName ?? 'Agent'} />;
+        return <TypingIndicator agentName={item.agentName ?? 'Agent'} />;
       }
       return (
         <ChatMessage
@@ -632,10 +688,12 @@ export default function LiveBrainstormScreen() {
             onChangeText={setInputText}
             placeholder={
               isSynthesizing
-                ? 'Synthesizing...'
+                ? '⏳ Synthesizing semua ide...'
                 : isStreaming
-                  ? 'Agents are thinking...'
-                  : 'Reply or ask a follow-up...'
+                  ? activeAgentName
+                    ? `💬 ${activeAgentName} sedang mengetik...`
+                    : '🤔 Agent sedang berpikir...'
+                  : 'Reply atau tanya follow-up...'
             }
             placeholderTextColor={Colors.text.muted}
             editable={!isStreaming && !isSynthesizing}
@@ -776,6 +834,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
     alignItems: 'flex-start',
     gap: Spacing.sm,
+    maxWidth: '100%',
   },
   messageContainerUser: {
     justifyContent: 'flex-end',
@@ -788,14 +847,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 4,
+    flexShrink: 0,
   },
   agentAvatarText: {
     fontSize: 14,
     fontWeight: 'bold' as '700',
     color: Colors.text.inverse,
   },
+  messageBubbleWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
   messageBubble: {
-    maxWidth: SCREEN_WIDTH * 0.75,
+    flexShrink: 1,
     borderRadius: 16,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
@@ -803,10 +867,12 @@ const styles = StyleSheet.create({
   agentBubble: {
     backgroundColor: Colors.background.secondary,
     borderTopLeftRadius: 4,
+    alignSelf: 'flex-start',
   },
   userBubble: {
     backgroundColor: Colors.accent.primary,
     borderTopRightRadius: 4,
+    alignSelf: 'flex-end',
   },
   streamingBubble: {
     borderWidth: 1,
@@ -863,12 +929,21 @@ const styles = StyleSheet.create({
     fontSize: Typography.fontSize.xs,
     fontWeight: 'bold' as '700',
     color: Colors.accent.primary,
-    marginBottom: 2,
+    marginBottom: 4,
   },
-  typingDots: {
-    fontSize: Typography.fontSize.md,
-    color: Colors.text.muted,
-    letterSpacing: 4,
+  typingDotsRow: {
+    flexDirection: 'row',
+    gap: 4,
+    alignItems: 'center',
+  },
+  typingDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.text.muted + '40',
+  },
+  typingDotActive: {
+    backgroundColor: Colors.accent.primary,
   },
 
   // Synthesis

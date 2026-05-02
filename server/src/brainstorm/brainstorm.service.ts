@@ -7,6 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Debate as DebateEntity, Agent as AgentEntity, Turn as TurnEntity } from '../entities';
 import { BrainstormEngine } from '../engine/brainstorm-engine';
+import type { BrainstormStreamEvent } from '../engine/brainstorm-engine';
 import type {
   StartBrainstormDto,
   BrainstormMessageDto,
@@ -184,7 +185,7 @@ export class BrainstormService {
 
   // ── Process Action ──────────────────────────────────────────────
 
-  async *processAction(id: string, body: BrainstormActionBody): AsyncGenerator<Record<string, unknown>> {
+  async *processAction(id: string, body: BrainstormActionBody): AsyncGenerator<BrainstormStreamEvent> {
     const active = this.activeSessions.get(id);
     if (!active) throw new NotFoundException('Active brainstorm session not found');
 
@@ -255,7 +256,7 @@ export class BrainstormService {
           status: 'finished',
           finished_at: new Date(),
           result: {
-            output: session.output,
+            output: session.output ?? undefined,
             revisions: session.revisions,
           },
         });
@@ -291,7 +292,7 @@ export class BrainstormService {
 
   // ── Synthesize ──────────────────────────────────────────────────
 
-  async *synthesize(id: string): AsyncGenerator<Record<string, unknown>> {
+  async *synthesize(id: string): AsyncGenerator<BrainstormStreamEvent> {
     const active = this.activeSessions.get(id);
     if (!active) throw new NotFoundException('Active brainstorm session not found');
 
@@ -319,15 +320,15 @@ export class BrainstormService {
 
     return debates.map(d => {
       const result = d.result as Record<string, unknown> | null;
-      const output = result?.output ?? null;
+      const output = (result?.output ?? null) as BrainstormOutput | null;
       return {
         id: d.id,
         idea: d.topic,
         phase: 'done' as const,
         agentCount: 0,
         output,
-        createdAt: d.started_at,
-        finishedAt: d.status === 'finished' ? d.finished_at : null,
+        createdAt: d.started_at ?? new Date(),
+        finishedAt: d.status === 'finished' ? (d.finished_at ?? new Date()) : null,
       };
     });
   }
@@ -344,7 +345,7 @@ export class BrainstormService {
       status: 'finished',
       finished_at: new Date(),
       result: {
-        output: session.output,
+        output: session.output ?? undefined,
         revisions: session.revisions,
       },
     });
@@ -365,7 +366,7 @@ export class BrainstormService {
     });
     if (existing) return;
 
-    let turnType: string;
+    let turnType: TurnEntity['turn_type'];
     switch (turn.role) {
       case 'user': turnType = 'brainstorm_user'; break;
       case 'agent': turnType = 'brainstorm_agent'; break;

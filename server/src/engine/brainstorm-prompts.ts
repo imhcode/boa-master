@@ -33,6 +33,8 @@ export interface BrainstormPromptContext {
   language: 'id' | 'en';
   turnCount: number;
   maxTurns: number;
+  pendingReplies?: string[];     // agents that mentioned this agent but haven't been replied to
+  lastUserMessage?: string;      // the user's most recent message (topic anchor)
 }
 
 // ── Role instructions ──
@@ -121,6 +123,19 @@ ${participantList}
 - You MAY reply to specific points using [reply_to: name]
 ${langInstruction}${phaseContext}
 
+## CRITICAL — Conversation Flow
+- ALWAYS REPLY to the most recent person who spoke to you or @mentioned you
+- If someone asked you a question, ANSWER IT directly — do not ignore it
+- If nobody addressed you, respond to the LAST message in the conversation
+- DO NOT restate your previous points — always add something NEW
+- Connect your response to what was JUST said, not to the general topic
+
+## CRITICAL — Stay On Topic
+- The core idea is: "${topic}"
+- Always tie your response back to this idea
+- If the conversation drifts, gently redirect it back to the core idea
+- Every response should add value to exploring "${topic}"
+
 ## Important
 - This is a COLLABORATIVE brainstorm, NOT a debate
 - There are no winners or losers
@@ -131,26 +146,54 @@ ${langInstruction}${phaseContext}
 // ── Build Turn Prompt ──
 
 export function buildBrainstormTurnPrompt(context: BrainstormPromptContext): string {
-  const { topic, recentTurns, phase, turnCount, maxTurns } = context;
+  const { topic, recentTurns, phase, turnCount, maxTurns, pendingReplies, lastUserMessage } = context;
 
   const conversationHistory = recentTurns.length > 0
     ? recentTurns
-        .slice(-10) //last 10 turns for context
+        .slice(-10)
         .map(t => {
           const prefix = t.role === 'user'
             ? '[User]'
             : `[${t.agentName} (${t.agentRole})]`;
-          return `${prefix}: ${t.content}`;
+          const replyTag = t.replyTo ? ` [reply_to: ${t.replyTo}]` : '';
+          const mentionTag = t.mentions?.length ? ` [mentions: ${t.mentions.join(', ')}]` : '';
+          return `${prefix}${replyTag}${mentionTag}: ${t.content}`;
         })
         .join('\n')
     : '(No messages yet — this is the start of the brainstorm)';
 
   const turnInfo = `Turn ${turnCount}/${maxTurns}`;
-  const phaseHint = phase === 'opening'
-    ? 'Start by introducing your perspective on the topic.'
-    : phase === 'discussion' && turnCount >= maxTurns - 4
-    ? 'We are nearing the end. Start wrapping up your key points.'
-    : 'Continue the discussion — build, question, or innovate.';
+
+  // Build reply instruction — tell the agent WHO to respond to
+  let replyInstruction = '';
+  const lastTurn = recentTurns[recentTurns.length - 1];
+
+  if (pendingReplies && pendingReplies.length > 0) {
+    // Someone specifically asked/addressed this agent — MUST reply to them
+    replyInstruction = `IMPORTANT: ${pendingReplies.join(' and ')} directly addressed you or asked you a question. You MUST respond to their point specifically. Address them by name and answer their question or build on their point.`;
+  } else if (lastTurn) {
+    if (lastTurn.role === 'user') {
+      replyInstruction = `The USER just sent a new message. Respond to what they said, addressing their specific point or question.`;
+    } else if (lastTurn.role === 'agent') {
+      const speaker = lastTurn.agentName ?? 'the previous speaker';
+      replyInstruction = `${speaker} just spoke. Build on their point, ask them a follow-up question, or add your perspective on what they said. Do NOT start a new unrelated topic.`;
+    }
+  }
+
+  // Phase-specific instruction
+  let phaseHint = '';
+  if (phase === 'opening') {
+    phaseHint = 'Start by introducing your perspective on the topic.';
+  } else if (phase === 'discussion' && turnCount >= maxTurns - 4) {
+    phaseHint = 'We are nearing the end. Start wrapping up your key points.';
+  } else {
+    phaseHint = 'Continue the discussion — build on what was just said, question it, or innovate from it.';
+  }
+
+  // User's original message anchor (if available)
+  const userAnchor = lastUserMessage
+    ? `\n\n## User's Core Message (keep this in focus)\n"${lastUserMessage}"`
+    : '';
 
   return `## Current Brainstorm
 Topic: "${topic}"
@@ -159,9 +202,14 @@ Phase: ${phase}
 
 ## Recent Conversation
 ${conversationHistory}
+${userAnchor}
 
 ## Your Task
-${phaseHint}`;
+${replyInstruction}
+
+${phaseHint}
+
+Remember: Tie everything back to the core topic "${topic}". Do not drift.`;
 }
 
 // ── Build Synthesis Prompt ──

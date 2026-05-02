@@ -47,7 +47,7 @@ export interface BrainstormEngineResult {
 }
 
 export interface BrainstormStreamEvent {
-  type: 'agent_speaking' | 'agent_chunk' | 'agent_done' | 'phase_change' | 'synthesis_done' | 'revision_done';
+  type: 'agent_speaking' | 'agent_chunk' | 'agent_done' | 'phase_change' | 'synthesis_done' | 'revision_done' | 'brainstorm_ended';
   agentName?: string;
   agentRole?: BrainstormAgentRole;
   chunk?: string;
@@ -57,6 +57,7 @@ export interface BrainstormStreamEvent {
   oldPhase?: BrainstormPhase;
   newPhase?: BrainstormPhase;
   output?: BrainstormOutput;
+  data?: { output?: BrainstormOutput | null; revisions?: BrainstormRevision[] };
   revision?: BrainstormRevision;
 }
 
@@ -153,7 +154,7 @@ export class BrainstormEngine {
     return this.session!.phase;
   }
 
-  // ── Select Next Agent (weighted) ──
+  // ── Select Next Agent (weighted, reply-chain aware) ──
 
   selectNextAgent(): BrainstormAgent {
     this.requireSession();
@@ -168,6 +169,40 @@ export class BrainstormEngine {
       if (facilitator) return facilitator;
     }
 
+    // Analyze last agent turn for reply chain signals
+    const lastAgentTurn = [...this.session!.turns]
+      .reverse()
+      .find(t => t.role === 'agent');
+    const lastMentions = lastAgentTurn?.mentions ?? [];
+    const lastReplyTo = lastAgentTurn?.replyTo;
+
+    // Track how recently each agent spoke (index from end)
+    const lastSpokenIndex = new Map<string, number>();
+    const agentTurns = this.session!.turns.filter(t => t.role === 'agent');
+    for (let i = agentTurns.length - 1; i >= 0; i--) {
+      const name = agentTurns[i].agentName;
+      if (name && !lastSpokenIndex.has(name)) {
+        lastSpokenIndex.set(name, agentTurns.length - 1 - i);
+      }
+    }
+
+    // Find agents that were mentioned/replied-to but haven't responded yet
+    const pendingRespondents = new Set<string>();
+    if (lastMentions.length > 0 || lastReplyTo) {
+      const targets = lastReplyTo ? [lastReplyTo, ...lastMentions] : lastMentions;
+      for (const target of targets) {
+        const normalized = target.toLowerCase().replace(/[^a-z0-9]/g, '');
+        // Check if this mentioned agent has spoken AFTER the last turn
+        const lastTurnIdx = agentTurns.findIndex(t => t === lastAgentTurn);
+        const respondedAfter = agentTurns
+          .slice(lastTurnIdx + 1)
+          .some(t => t.agentName?.toLowerCase().replace(/[^a-z0-9]/g, '') === normalized);
+        if (!respondedAfter) {
+          pendingRespondents.add(target);
+        }
+      }
+    }
+
     // Build weights
     const weights = agents.map(agent => {
       let weight = 1;
@@ -178,16 +213,26 @@ export class BrainstormEngine {
         if (turn >= this.session!.maxTurns - 4) weight += 2;
       }
 
-      // Slight randomization
-      weight += Math.random() * 0.5;
-
-      // Avoid same agent speaking consecutively
-      const lastAgentTurn = [...this.session!.turns]
-        .reverse()
-        .find(t => t.role === 'agent');
-      if (lastAgentTurn?.agentName === agent.name) {
-        weight *= 0.3;
+      // BOOST: Agent was mentioned/replied-to but hasn't responded (reply chain)
+      const agentNameNormalized = agent.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      for (const pending of Array.from(pendingRespondents)) {
+        if (pending.toLowerCase().replace(/[^a-z0-9]/g, '') === agentNameNormalized) {
+          weight += 5; // Strong priority to respond
+        }
       }
+
+      // BOOST: Agent hasn't spoken recently — ensure participation
+      const spokeAgo = lastSpokenIndex.get(agent.name) ?? 999;
+      if (spokeAgo >= 3) weight += 2; // Hasn't spoken in 3+ turns
+      else if (spokeAgo >= 2) weight += 1;
+
+      // PENALTY: Same agent speaking consecutively
+      if (lastAgentTurn?.agentName === agent.name) {
+        weight *= 0.1;
+      }
+
+      // Slight randomization (lower impact than before)
+      weight += Math.random() * 0.3;
 
       return { agent, weight };
     });
@@ -326,8 +371,18 @@ export class BrainstormEngine {
     this.requireSession();
 
     const selectedAgents: BrainstormAgent[] = [];
+    const usedNames = new Set<string>();
     for (let i = 0; i < Math.min(count, this.config.maxConcurrentAgents); i++) {
-      selectedAgents.push(this.selectNextAgent());
+      const agent = this.selectNextAgent();
+      if (usedNames.has(agent.name)) {
+        // Pick a different agent
+        const alt = this.session!.agents.find(a => !usedNames.has(a.name));
+        selectedAgents.push(alt ?? agent);
+        usedNames.add(alt?.name ?? agent.name);
+      } else {
+        selectedAgents.push(agent);
+        usedNames.add(agent.name);
+      }
     }
 
     // Stream agents sequentially with stagger
@@ -536,6 +591,25 @@ export class BrainstormEngine {
 
     const recentTurns = s.turns.slice(-this.config.contextWindowSize);
 
+    // Build thread context — who was mentioned/replied-to and hasn't responded
+    const lastAgentTurn = [...s.turns].reverse().find(t => t.role === 'agent');
+    const lastUserTurn = [...s.turns].reverse().find(t => t.role === 'user');
+    const pendingReplies: string[] = [];
+
+    if (lastAgentTurn) {
+      const targets = [
+        ...(lastAgentTurn.replyTo ? [lastAgentTurn.replyTo] : []),
+        ...(lastAgentTurn.mentions ?? []),
+      ];
+      for (const target of targets) {
+        const targetNorm = target.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const agentNorm = agent.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (targetNorm === agentNorm) {
+          pendingReplies.push(target);
+        }
+      }
+    }
+
     return {
       topic: s.idea,
       focus: s.focus,
@@ -546,6 +620,8 @@ export class BrainstormEngine {
       language: s.language,
       turnCount: s.currentTurn,
       maxTurns: s.maxTurns,
+      pendingReplies,
+      lastUserMessage: lastUserTurn?.content,
     };
   }
 

@@ -97,6 +97,7 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
   private readonly socketUserMap = new Map<string, string>();
   private readonly socketBrainstormMap = new Map<string, string>();
   private readonly typingTimers = new Map<string, NodeJS.Timeout>();
+  private readonly brainstormLocks = new Map<string, boolean>();
 
   constructor(
     private readonly debateService: DebateService,
@@ -514,6 +515,12 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
 
       const state = await this.brainstormService.getBrainstorm(payload.brainstormId);
       client.emit('brainstorm:state', state);
+
+      // Auto-generate opening message if phase is opening and no turns yet
+      const stateAny = state as any;
+      if (stateAny.phase === 'opening' && (!stateAny.turns || stateAny.turns.length === 0)) {
+        await this.streamBrainstormAction(payload.brainstormId, { type: 'continue' });
+      }
     } catch (err) {
       client.emit('brainstorm:error', {
         message: err instanceof Error ? err.message : 'Failed to join brainstorm',
@@ -629,11 +636,18 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
     brainstormId: string,
     body: { type: 'continue' | 'reply' | 'revise' | 'end'; text?: string; revision?: any },
   ): Promise<void> {
+    // Mutex: prevent concurrent streams for the same session
+    if (this.brainstormLocks.get(brainstormId)) {
+      return; // Another stream is already running for this session
+    }
+    this.brainstormLocks.set(brainstormId, true);
+
+    try {
     const stream = this.brainstormService.processAction(brainstormId, body);
     let accumulated = '';
 
     for await (const event of stream) {
-      const typed = event as Record<string, unknown>;
+      const typed = event as unknown as Record<string, unknown>;
 
       if (typed.type === 'agent_speaking') {
         this.server.to(brainstormId).emit('brainstorm:agent:speaking', {
@@ -679,6 +693,12 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
           revisions: (typed.data as Record<string, unknown>)?.revisions,
         });
       }
+    }
+
+    // Notify client that the entire batch/stream is complete
+    this.server.to(brainstormId).emit('brainstorm:batch:done', { brainstormId });
+    } finally {
+      this.brainstormLocks.delete(brainstormId);
     }
   }
 
