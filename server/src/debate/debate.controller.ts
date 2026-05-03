@@ -18,16 +18,23 @@ import { DebateService, StartDebateBody, ActionBody } from './debate.service';
 export class DebateController {
   constructor(private readonly debateService: DebateService) {}
 
-  /** Helper: extract userId from request, generate UUID for unauthenticated guests */
+  /** Helper: extract userId from JWT, fall back to device_id or generate UUID */
   private resolveUserId(req: Request): string {
-    return (req.user as any)?.id ?? randomUUID();
+    // 1. Authenticated user from JWT
+    if ((req.user as any)?.id) return (req.user as any).id;
+    // 2. Guest with device_id (sent by mobile app for session continuity)
+    const deviceId = req.headers['x-device-id'] as string
+      || (req.body as any)?.device_id
+      || req.query?.device_id as string;
+    if (deviceId) return deviceId;
+    // 3. Fallback — shouldn't happen if mobile sends device_id
+    return randomUUID();
   }
 
   /**
    * Start a new debate session.
    * POST /debate/start
    */
-  @Public()
   @Post('start')
   async start(
     @Req() req: Request,
@@ -106,7 +113,6 @@ export class DebateController {
    * User action: counter, defend, calm, or walk_out.
    * POST /debate/:id/action
    */
-  @Public()
   @Post(':id/action')
   async action(
     @Param('id') id: string,

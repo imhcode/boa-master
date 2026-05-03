@@ -13,6 +13,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       'isPublic',
       context.getHandler(),
     );
+    // For truly public endpoints (no auth needed at all), skip entirely
     if (isPublic) return true;
 
     // Skip JWT guard for WebSocket connections — auth is handled via handshake token
@@ -25,5 +26,20 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     if (path.includes('/socket.io/')) return true;
 
     return super.canActivate(context);
+  }
+
+  /**
+   * If no token is provided, attach null user instead of throwing 401.
+   * This allows debate/brainstorm routes to work for both authenticated
+   * users and guests — the controller's resolveUserId() handles fallback.
+   */
+  handleRequest(err: any, user: any) {
+    // No error and we have a user — proceed normally
+    if (!err && user) return user;
+    // No token or invalid token — attach null user (guest mode)
+    if (err && (err.name === 'UnauthorizedError' || err.message?.includes('jwt') || err.status === 401)) {
+      return null;
+    }
+    throw err;
   }
 }

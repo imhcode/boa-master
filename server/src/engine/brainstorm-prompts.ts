@@ -318,8 +318,10 @@ Output as a valid JSON array of strings (no markdown, no code fences):
 
 export function parseBrainstormLLMResponse(raw: string): BrainstormLLMResponse {
   try {
+    // Strip think tags first
+    const stripped = raw.replace(/<think\s+reason="[^"]*">[\s\S]*?<\/think>/gi, '').trim();
     // Try JSON first
-    const parsed = JSON.parse(raw);
+    const parsed = JSON.parse(stripped);
     return {
       message: parsed.message ?? raw,
       mentions: Array.isArray(parsed.mentions) ? parsed.mentions : [],
@@ -339,8 +341,9 @@ export function parseBrainstormLLMResponse(raw: string): BrainstormLLMResponse {
 
 export function parseSynthesisResponse(raw: string): Record<string, string[]> | null {
   try {
+    // Strip think tags (chain-of-thought) if present
+    let cleaned = raw.replace(/<think\s+reason="[^"]*">[\s\S]*?<\/think>/gi, '').trim();
     // Strip markdown fences if present
-    let cleaned = raw.trim();
     if (cleaned.startsWith('```')) {
       cleaned = cleaned.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
     }
@@ -351,13 +354,49 @@ export function parseSynthesisResponse(raw: string): Record<string, string[]> | 
     }
     return null;
   } catch {
+    // Truncated JSON recovery: attempt to close open structures
+    try {
+      const truncated = raw.replace(/<think\s+reason="[^"]*">[\s\S]*?<\/think>/gi, '').trim();
+      let repaired = truncated;
+      // Count unclosed braces/brackets
+      const opens = (repaired.match(/[\[\{]/g) || []).length;
+      const closes = (repaired.match(/[\]\}]/g) || []).length;
+      const deficit = opens - closes;
+      // If truncated mid-string, close the string first
+      if (deficit > 0) {
+        // Check if we're inside an unclosed string
+        const lastQuote = repaired.lastIndexOf('"');
+        const beforeLastQuote = repaired.substring(0, lastQuote);
+        const quotesBefore = (beforeLastQuote.match(/\\./g) || []).length;
+        // Odd number of unescaped quotes means we're inside a string
+        const totalQuotes = (beforeLastQuote.match(/"/g) || []).length;
+        if (totalQuotes % 2 === 1) {
+          repaired += '"';
+        }
+        // Close remaining structures (brackets before braces)
+        for (let i = 0; i < deficit; i++) {
+          if (repaired.endsWith('[') || repaired.match(/\[\s*$/)) {
+            repaired += ']';
+          } else {
+            repaired += '}';
+          }
+        }
+        const parsed = JSON.parse(repaired);
+        if (parsed.summary && typeof parsed.summary === 'string') {
+          console.log('[PARSE-SYNTH] Recovered from truncated JSON');
+          return parsed;
+        }
+      }
+    } catch {
+      // Recovery failed
+    }
     return null;
   }
 }
 
 export function parseRevisionResponse(raw: string): string[] | null {
   try {
-    let cleaned = raw.trim();
+    let cleaned = raw.replace(/<think\s+reason="[^"]*">[\s\S]*?<\/think>/gi, '').trim();
     if (cleaned.startsWith('```')) {
       cleaned = cleaned.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
     }

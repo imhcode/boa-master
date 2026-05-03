@@ -13,9 +13,14 @@ export interface LLMConfig {
   maxTokens?: number;
 }
 
+export interface GenerateOptions {
+  maxTokens?: number;
+  temperature?: number;
+}
+
 export interface LLMClient {
-  generate(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>): Promise<string>;
-  generateStream(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>): AsyncGenerator<string>;
+  generate(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>, options?: GenerateOptions): Promise<string>;
+  generateStream(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>, options?: GenerateOptions): AsyncGenerator<string>;
   generateStreamRaw(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>): AsyncGenerator<string>;
 }
 
@@ -64,6 +69,7 @@ class OpenAICompatClient implements LLMClient {
     systemPrompt: string,
     stream = false,
     conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>,
+    options?: GenerateOptions,
   ) {
     const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
       { role: 'system', content: systemPrompt },
@@ -81,8 +87,8 @@ class OpenAICompatClient implements LLMClient {
 
     return {
       model: this.config.model,
-      max_tokens: this.maxTokens,
-      temperature: 0.7,
+      max_tokens: options?.maxTokens ?? this.maxTokens,
+      temperature: options?.temperature ?? 0.7,
       stream,
       messages,
     };
@@ -103,11 +109,11 @@ class OpenAICompatClient implements LLMClient {
     throw new LLMError(String(error), 0, false);
   }
 
-  async generate(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>): Promise<string> {
+  async generate(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>, options?: GenerateOptions): Promise<string> {
     const response = await fetch(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: this.headers,
-      body: JSON.stringify(this.buildBody(prompt, systemPrompt, false, conversationMessages)),
+      body: JSON.stringify(this.buildBody(prompt, systemPrompt, false, conversationMessages, options)),
     });
 
     if (!response.ok) {
@@ -123,11 +129,11 @@ class OpenAICompatClient implements LLMClient {
     return data.choices?.[0]?.message?.content ?? '';
   }
 
-  async *generateStream(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>): AsyncGenerator<string> {
+  async *generateStream(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>, options?: GenerateOptions): AsyncGenerator<string> {
     const response = await fetch(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: this.headers,
-      body: JSON.stringify(this.buildBody(prompt, systemPrompt, true, conversationMessages)),
+      body: JSON.stringify(this.buildBody(prompt, systemPrompt, true, conversationMessages, options)),
     });
 
     if (!response.ok) {
@@ -192,13 +198,13 @@ export class ResilientLLMClient implements LLMClient {
       .map(m => new OpenAICompatClient({ ...config, model: m, fallbackModels: [] }));
   }
 
-  async generate(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>): Promise<string> {
+  async generate(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>, options?: GenerateOptions): Promise<string> {
     try {
-      return await this.primary.generate(prompt, systemPrompt, conversationMessages);
+      return await this.primary.generate(prompt, systemPrompt, conversationMessages, options);
     } catch (primaryErr) {
       for (const fb of this.fallbacks) {
         try {
-          return await fb.generate(prompt, systemPrompt, conversationMessages);
+          return await fb.generate(prompt, systemPrompt, conversationMessages, options);
         } catch {
           // try next fallback
         }
@@ -207,13 +213,13 @@ export class ResilientLLMClient implements LLMClient {
     }
   }
 
-  async *generateStream(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>): AsyncGenerator<string> {
+  async *generateStream(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>, options?: GenerateOptions): AsyncGenerator<string> {
     try {
-      yield* this.primary.generateStream(prompt, systemPrompt, conversationMessages);
+      yield* this.primary.generateStream(prompt, systemPrompt, conversationMessages, options);
     } catch (primaryErr) {
       for (const fb of this.fallbacks) {
         try {
-          yield* fb.generateStream(prompt, systemPrompt, conversationMessages);
+          yield* fb.generateStream(prompt, systemPrompt, conversationMessages, options);
           return;
         } catch {
           // try next fallback

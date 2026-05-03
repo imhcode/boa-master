@@ -22,7 +22,12 @@ export class BrainstormController {
   ) {}
 
   private resolveUserId(req: Request): string {
-    return (req.user as any)?.id ?? randomUUID();
+    if ((req.user as any)?.id) return (req.user as any).id;
+    const deviceId = req.headers['x-device-id'] as string
+      || (req.body as any)?.device_id
+      || req.query?.device_id as string;
+    if (deviceId) return deviceId;
+    return randomUUID();
   }
 
   private resolveUserRole(req: Request): 'guest' | 'user' | 'premium' {
@@ -33,7 +38,6 @@ export class BrainstormController {
    * Start a new brainstorm session.
    * POST /brainstorm/start
    */
-  @Public()
   @Post('start')
   async start(
     @Req() req: Request,
@@ -79,7 +83,6 @@ export class BrainstormController {
    * Process brainstorm action (continue, reply, revise, end).
    * POST /brainstorm/:id/action
    */
-  @Public()
   @Post(':id/action')
   async action(
     @Param('id') id: string,

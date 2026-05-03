@@ -261,7 +261,7 @@ export class BrainstormEngine {
     );
     const turnPrompt = buildBrainstormTurnPrompt(ctx);
 
-    const raw = await this.llm.generate(turnPrompt, systemPrompt);
+    const raw = await this.llm.generate(turnPrompt, systemPrompt, this.buildConversationMessages());
     const parsed = parseBrainstormLLMResponse(raw);
 
     const turn: BrainstormTurn = {
@@ -317,7 +317,7 @@ export class BrainstormEngine {
     yield { type: 'agent_speaking', agentName: agent.name, agentRole: agent.role };
 
     let fullMessage = '';
-    for await (const chunk of this.llm.generateStream(turnPrompt, systemPrompt)) {
+    for await (const chunk of this.llm.generateStream(turnPrompt, systemPrompt, this.buildConversationMessages())) {
       fullMessage += chunk;
       yield { type: 'agent_chunk', agentName: agent.name, chunk };
     }
@@ -444,7 +444,7 @@ export class BrainstormEngine {
       this.session!.language,
     );
 
-    const raw = await this.llm.generate(prompt, 'You are a helpful assistant that generates structured JSON. Be thorough and specific.');
+    const raw = await this.llm.generate(prompt, 'You are a helpful assistant that generates structured JSON. Be thorough and specific.', undefined, { maxTokens: 3000, temperature: 0.5 });
     const output = parseSynthesisResponse(raw);
 
     if (output) {
@@ -464,7 +464,7 @@ export class BrainstormEngine {
     } else {
       // Fallback: try with a simpler prompt
       const fallbackPrompt = prompt + '\n\nIMPORTANT: Return ONLY valid JSON, no other text.';
-      const fallbackRaw = await this.llm.generate(fallbackPrompt, 'You are a helpful assistant that generates structured JSON. Output ONLY JSON, no markdown.');
+      const fallbackRaw = await this.llm.generate(fallbackPrompt, 'You are a helpful assistant that generates structured JSON. Output ONLY JSON, no markdown.', undefined, { maxTokens: 3000, temperature: 0.3 });
       const fallbackOutput = parseSynthesisResponse(fallbackRaw);
 
       if (fallbackOutput) {
@@ -514,7 +514,7 @@ export class BrainstormEngine {
       this.session!.language,
     );
 
-    const raw = await this.llm.generate(prompt, 'You are a helpful assistant that generates structured JSON arrays. Output ONLY a JSON array of strings, no markdown.');
+    const raw = await this.llm.generate(prompt, 'You are a helpful assistant that generates structured JSON arrays. Output ONLY a JSON array of strings, no markdown.', undefined, { maxTokens: 2000, temperature: 0.5 });
     const revised = parseRevisionResponse(raw);
 
     let finalRevised = revised ?? original;
@@ -623,6 +623,18 @@ export class BrainstormEngine {
       pendingReplies,
       lastUserMessage: lastUserTurn?.content,
     };
+  }
+
+  /** Build multi-turn conversation messages for LLM API (gives agent memory of past turns) */
+  private buildConversationMessages(): Array<{ role: 'user' | 'assistant'; content: string }> {
+    if (!this.session) return [];
+    const recent = this.session.turns.slice(-16);
+    return recent.map(turn => ({
+      role: turn.role === 'user' ? 'user' as const : 'assistant' as const,
+      content: turn.role === 'agent'
+        ? `${turn.agentName} (${turn.agentRole}): ${turn.content}`
+        : turn.content,
+    }));
   }
 
   private generateId(): string {

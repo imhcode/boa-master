@@ -147,6 +147,7 @@ export class BrainstormService {
 
     return {
       id: savedDebate.id,
+      userId,
       idea: body.idea.trim(),
       focus: body.focus?.trim(),
       language: dto.language,
