@@ -14,6 +14,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
@@ -84,6 +85,7 @@ function formatTimestamp(ts: number): string {
 
 export default function ReplayScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
   const flatListRef = useRef<FlatList>(null);
 
   const [replayData, setReplayData] = useState<ReplayData | null>(null);
@@ -284,12 +286,12 @@ export default function ReplayScreen() {
             </View>
           );
         }}
-        contentContainerStyle={styles.messageList}
+        contentContainerStyle={[styles.messageList, { paddingBottom: insets.bottom }]}
         showsVerticalScrollIndicator={false}
       />
 
       {/* Controls */}
-      <View style={styles.controls}>
+      <View style={[styles.controls, { paddingTop: Spacing.md, paddingBottom: Math.max(Spacing.md, insets.bottom) }]}>
         <Pressable style={styles.controlButton} onPress={() => setSpeed(speed === 1 ? 2 : 1)}>
           <Text style={styles.controlText}>{speed}x</Text>
         </Pressable>

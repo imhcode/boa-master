@@ -19,6 +19,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "../../src/theme/colors";
 import Spacing from "../../src/theme/spacing";
@@ -71,6 +72,7 @@ function matchesSearch(persona: PersonaConfig, query: string): boolean {
 export default function PersonaSelectScreen() {
   const params = useLocalSearchParams<{ idea?: string }>();
   const language = useUIStore((s) => s.language);
+  const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -271,7 +273,7 @@ export default function PersonaSelectScreen() {
       />
 
       {/* Footer with Start button */}
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}>
         <Pressable
           style={[
             styles.startButton,

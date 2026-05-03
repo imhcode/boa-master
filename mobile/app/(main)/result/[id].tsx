@@ -13,6 +13,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
@@ -93,6 +94,7 @@ const MOCK_BONUSES = [
 
 export default function ResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
   const { debates } = useDebateStore();
 
   const [apiDebate, setApiDebate] = useState<DebateSession | null>(null);
@@ -214,7 +216,7 @@ export default function ResultScreen() {
   return (
     <View style={styles.container}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.sm }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Section: Outcome + Grade */}

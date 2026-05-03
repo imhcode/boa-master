@@ -17,6 +17,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Colors from '../../src/theme/colors';
 import Spacing from '../../src/theme/spacing';
@@ -70,6 +71,7 @@ function matchesFilter(persona: PersonaConfig, tab: FilterTab): boolean {
 
 export default function BrainstormInputScreen() {
   const language = useUIStore((s) => s.language);
+  const insets = useSafeAreaInsets();
   const [idea, setIdea] = useState('');
   const [focus, setFocus] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -290,11 +292,11 @@ export default function BrainstormInputScreen() {
         ) : null}
 
         {/* Bottom spacing for button */}
-        <View style={styles.bottomSpacer} />
+        <View style={[styles.bottomSpacer, { height: 80 + insets.bottom }]} />
       </ScrollView>
 
       {/* Fixed Bottom Button */}
-      <View style={styles.bottomBar}>
+      <View style={[styles.bottomBar, { bottom: insets.bottom, paddingBottom: insets.bottom + Spacing.sm }]}>
         <Pressable
           style={[styles.startButton, (!isValid || selected.size === 0 || starting) && styles.startButtonDisabled]}
           onPress={handleStart}

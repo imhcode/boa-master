@@ -15,6 +15,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Colors from '../../src/theme/colors';
 import Spacing from '../../src/theme/spacing';
@@ -34,6 +35,7 @@ const SUGGESTIONS = [
 
 export default function IdeaInputScreen() {
   const params = useLocalSearchParams<{ idea?: string }>();
+  const insets = useSafeAreaInsets();
   const [idea, setIdea] = useState('');
   const [isFocused, setIsFocused] = useState(false);
 
@@ -133,7 +135,7 @@ export default function IdeaInputScreen() {
       </View>
 
       {/* Footer */}
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}>
         <Pressable
           style={[styles.button, !isValid && styles.buttonDisabled]}
           onPress={handleContinue}

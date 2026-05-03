@@ -634,7 +634,7 @@ export default function LiveDebateScreen() {
           item.type === 'message' ? item.data.id : `typing-${index}`
         }
         renderItem={({ item }) => renderChatItem(item)}
-        contentContainerStyle={styles.chatList}
+        contentContainerStyle={[styles.chatList, { paddingBottom: insets.bottom + 80 }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       />
@@ -648,7 +648,7 @@ export default function LiveDebateScreen() {
       <ActionButtons enabled={isUserTurn && !isEnded} onAction={handleAction} />
 
       {/* Input bar */}
-      <View style={styles.inputRow}>
+      <View style={[styles.inputRow, { paddingBottom: insets.bottom + Spacing.sm }]}>
         <TextInput
           ref={inputRef}
           style={styles.input}

@@ -5,6 +5,7 @@
 
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
@@ -13,9 +14,10 @@ import { useUserStore } from '../../../src/store/userStore';
 
 export default function DebateScreen() {
   const { totalDebates, xp } = useUserStore();
+  const insets = useSafeAreaInsets();
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.xxl }]}>
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>BY ONE AYO</Text>
@@ -83,6 +85,8 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: Colors.background.primary,
     paddingHorizontal: Spacing.lg,
+  },
+  scrollContent: {
     paddingTop: Spacing.xl,
   },
   header: {

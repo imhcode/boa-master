@@ -6,6 +6,7 @@
 
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
@@ -180,6 +181,7 @@ function EmptyState() {
 // ─── Screen ─────────────────────────────────────────────────
 
 export default function HistoryScreen() {
+  const insets = useSafeAreaInsets();
   const {
     debates,
     loading,
@@ -235,7 +237,7 @@ export default function HistoryScreen() {
         data={debates}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <HistoryCard item={item} />}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + Spacing.xxl }]}
         showsVerticalScrollIndicator={false}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         refreshControl={

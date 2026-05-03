@@ -3,7 +3,8 @@
 // Global weekly rankings (empty state placeholder)
 // ============================================================
 
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
@@ -17,8 +18,10 @@ const PLACEHOLDER_ENTRIES = [
 ];
 
 export default function LeaderboardScreen() {
+  const insets = useSafeAreaInsets();
+
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.xxl }]}>
       <Text style={styles.title}>Leaderboard</Text>
       <Text style={styles.subtitle}>Global Weekly Rankings</Text>
 
@@ -52,7 +55,7 @@ export default function LeaderboardScreen() {
           Live leaderboard coming soon — start debating to rank up!
         </Text>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -60,6 +63,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background.primary,
+  },
+  scrollContent: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.xl,
   },
@@ -131,7 +136,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingBottom: Spacing.xxl,
+    paddingVertical: Spacing.xxl,
   },
   comingSoonText: {
     fontSize: Typography.fontSize.md,

@@ -18,7 +18,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBrainstormStore } from '../../src/store/brainstormStore';
 import type {
   BrainstormOutput,
@@ -55,6 +55,7 @@ const SECTION_LABELS: Record<string, string> = {
 
 export default function BrainstormResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
   const { setOutput, updateOutputSection, currentSession } = useBrainstormStore();
 
   const [output, setLocalOutput] = useState<BrainstormOutput | null>(currentSession?.output ?? null);
@@ -169,7 +170,7 @@ export default function BrainstormResultScreen() {
       </View>
 
       {/* Sections */}
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 40 + insets.bottom }]} showsVerticalScrollIndicator={false}>
         {sections.map(([key, items]) => {
           const sectionKey = key as string;
           const isExpanded = expandedSection === sectionKey;

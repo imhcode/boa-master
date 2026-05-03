@@ -5,6 +5,7 @@
 
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
@@ -33,6 +34,7 @@ function SettingToggle({
 }
 
 export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
   const { xp, totalDebates, achievements, userState } = useUserStore();
   const { soundEnabled, hapticEnabled, language, toggleSound, toggleHaptic, setLanguage } = useUIStore();
   const { user, isAuthenticated, logout } = useAuthStore();
@@ -54,7 +56,7 @@ export default function ProfileScreen() {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.scrollContent}
+      contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.xxl }]}
       showsVerticalScrollIndicator={false}
     >
       {/* Profile Header */}

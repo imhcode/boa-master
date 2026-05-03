@@ -643,7 +643,7 @@ export default function LiveBrainstormScreen() {
           item.type === 'typing' ? `typing_${idx}` : item.data.id
         }
         renderItem={({ item }) => renderChatItem(item)}
-        contentContainerStyle={styles.chatList}
+        contentContainerStyle={[styles.chatList, { paddingBottom: insets.bottom }]}
         keyboardShouldPersistTaps="handled"
       />
 
@@ -668,7 +668,7 @@ export default function LiveBrainstormScreen() {
 
       {/* Action buttons */}
       {!isEnded && !isSynthesizing && (
-        <View style={styles.actionRow}>
+        <View style={[styles.actionRow, { paddingBottom: Math.max(Spacing.sm, insets.bottom) }]}>
           <Pressable style={styles.actionButton} onPress={handleContinue}>
             <Text style={styles.actionButtonText}>Continue</Text>
           </Pressable>
@@ -680,7 +680,7 @@ export default function LiveBrainstormScreen() {
 
       {/* Input bar */}
       {!isEnded && (
-        <View style={styles.inputBar}>
+        <View style={[styles.inputBar, { paddingTop: Spacing.sm, paddingBottom: Math.max(Spacing.sm, insets.bottom) }]}>
           <TextInput
             ref={inputRef}
             style={styles.input}
@@ -715,7 +715,7 @@ export default function LiveBrainstormScreen() {
 
       {/* Ended state */}
       {isEnded && (
-        <View style={styles.endedBar}>
+        <View style={[styles.endedBar, { paddingTop: Spacing.md, paddingBottom: Math.max(Spacing.md, insets.bottom) }]}>
           <Text style={styles.endedText}>Session ended</Text>
           <Pressable style={styles.newButton} onPress={() => router.replace('/(main)/brainstorm-input')}>
             <Text style={styles.newButtonText}>New Brainstorm</Text>
