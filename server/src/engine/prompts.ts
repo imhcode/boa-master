@@ -10,6 +10,7 @@ import { classifyTension, classifyAlignment } from './types';
 import type { EngineConfig } from './types';
 import type { RoomContext } from './room-awareness.types';
 import { formatRoomContextForPrompt } from './room-context';
+import { sanitizeOutput } from '../common/utils/input-sanitizer';
 
 // ── Response format expected from LLM ──
 
@@ -308,11 +309,14 @@ export function buildLastStandPrompt(
  * by extracting the message from any surrounding text.
  */
 export function parseLLMResponse(raw: string): LLMResponse {
+  // Strip any <think reason="...">...</think blocks (chain-of-thought) before parsing
+  let cleaned = raw.replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '').trim();
+
   // Try direct parse first
   try {
-    const parsed = JSON.parse(raw);
+    const parsed = JSON.parse(cleaned);
     return {
-      message: String(parsed.message ?? '').trim(),
+      message: sanitizeOutput(String(parsed.message ?? '').trim()),
       emotion: String(parsed.emotion ?? 'neutral').trim(),
       targets: Array.isArray(parsed.targets)
         ? parsed.targets.map((t: unknown) => String(t))
@@ -327,12 +331,12 @@ export function parseLLMResponse(raw: string): LLMResponse {
   }
 
   // Try to extract JSON from surrounding text
-  const jsonMatch = raw.match(/\{[\s\S]*\}/);
+  const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
   if (jsonMatch) {
     try {
       const parsed = JSON.parse(jsonMatch[0]);
       return {
-        message: String(parsed.message ?? '').trim(),
+        message: sanitizeOutput(String(parsed.message ?? '').trim()),
         emotion: String(parsed.emotion ?? 'neutral').trim(),
         targets: Array.isArray(parsed.targets)
           ? parsed.targets.map((t: unknown) => String(t))
@@ -349,7 +353,7 @@ export function parseLLMResponse(raw: string): LLMResponse {
 
   // Last resort: treat entire response as the message
   return {
-    message: raw.trim().slice(0, 500),
+    message: sanitizeOutput(cleaned.slice(0, 500)),
     emotion: 'neutral',
     targets: [],
     argumentStrength: 'medium',
