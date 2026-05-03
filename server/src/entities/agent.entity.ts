@@ -25,7 +25,7 @@ export class Agent {
   @Column({ type: 'varchar', length: 100 })
   name: string;
 
-  @Column({ type: 'enum', enum: ['opponent', 'ally'] })
+  @Column({ type: 'enum', enum: ['opponent', 'ally', 'facilitator', 'builder', 'challenger', 'innovator'] })
   role: AgentRole;
 
   @Column({ type: 'float', default: 0 })
