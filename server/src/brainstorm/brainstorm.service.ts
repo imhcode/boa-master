@@ -19,6 +19,7 @@ import type {
   BrainstormTurn,
 } from '../types/brainstorm.types';
 import type { LLMConfig } from '../engine/llm-client';
+import { sanitizeTopic, sanitizeInput } from '../common/utils/input-sanitizer';
 
 // ── Active session storage ──
 
@@ -77,8 +78,15 @@ export class BrainstormService {
       throw new BadRequestException('Maximum 5 agents per brainstorm');
     }
 
+    // Security: sanitize topic
+    const topicSanitized = sanitizeTopic(body.idea);
+    if (topicSanitized.blocked) {
+      throw new BadRequestException(topicSanitized.reason ?? 'Topic contains disallowed content');
+    }
+    const idea = topicSanitized.sanitized;
+
     const dto: StartBrainstormDto = {
-      idea: body.idea.trim(),
+      idea: idea,
       agents: body.agents,
       focus: body.focus?.trim(),
       language: body.language ?? 'id',
@@ -95,7 +103,7 @@ export class BrainstormService {
     const debateEntity = this.debateRepo.create({
       user_id: userId,
       mode: 'brainstorm',
-      topic: body.idea.trim(),
+      topic: idea,
       status: 'active',
       current_turn: 0,
       max_turns: session.maxTurns,

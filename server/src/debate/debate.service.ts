@@ -14,6 +14,7 @@ import type { DebateMode } from '../types/debate.types';
 import type { TurnResult } from '../engine/types';
 import type { StreamChunk } from '../engine/types';
 import { scoreTurn, calculateFinalScore, calculateDebateResult, type TurnScore } from '../engine/scoring';
+import { sanitizeTopic, sanitizeInput } from '../common/utils/input-sanitizer';
 
 // ─── Types ──────────────────────────────────────────────────────────
 
@@ -88,6 +89,13 @@ export class DebateService {
       }
     }
 
+    // Security: sanitize topic
+    const topicSanitized = sanitizeTopic(dto.idea);
+    if (topicSanitized.blocked) {
+      throw new BadRequestException(topicSanitized.reason ?? 'Topic contains disallowed content');
+    }
+    const idea = topicSanitized.sanitized;
+
     // Create engine
     const engineConfig: DebateEngineConfig = {
       engine: undefined as never, // uses defaults
@@ -96,13 +104,13 @@ export class DebateService {
     const engine = new DebateEngine(engineConfig);
 
     const mode: DebateMode = dto.mode === 'multi' ? 'multi' : '1v1';
-    engine.init(dto.agents, dto.idea, '', mode, false, dto.language ?? 'id');
+    engine.init(dto.agents, idea, '', mode, false, dto.language ?? 'id');
 
     // Save to DB
     const debateEntity = this.debateRepo.create({
       user_id: userId,
       mode: this.mapModeToEntity(mode),
-      topic: dto.idea,
+      topic: idea,
       status: 'active',
       current_turn: 0,
       max_turns: 30,
@@ -322,6 +330,13 @@ export class DebateService {
 
     // Determine message text for the engine
     let text = dto.message ?? '';
+    if (text) {
+      const msgSanitized = sanitizeInput(text, id);
+      if (msgSanitized.blocked) {
+        throw new BadRequestException(msgSanitized.reason ?? 'Message contains disallowed content');
+      }
+      text = msgSanitized.sanitized;
+    }
     if (!text) {
       switch (dto.type) {
         case 'counter': text = '*counter-attack*'; break;
