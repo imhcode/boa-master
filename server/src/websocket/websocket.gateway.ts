@@ -12,6 +12,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Server, Socket } from 'socket.io';
 import { DebateService, ActionBody } from '../debate/debate.service';
 import { BrainstormService } from '../brainstorm/brainstorm.service';
+import { sanitizeInput, isValidId } from '../common/utils/input-sanitizer';
 import type { RoomAwarenessEvent } from '../engine/room-awareness.types';
 
 // ── Payload Types ───────────────────────────────────────────────────
@@ -98,6 +99,21 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
   private readonly socketBrainstormMap = new Map<string, string>();
   private readonly typingTimers = new Map<string, NodeJS.Timeout>();
   private readonly brainstormLocks = new Map<string, boolean>();
+  private connectionTimestamps = new Map<string, number[]>();
+  private readonly WS_RATE_LIMIT = 20;
+  private readonly WS_RATE_WINDOW_MS = 1000;
+
+  private checkConnectionRateLimit(clientId: string): boolean {
+    const now = Date.now();
+    const timestamps = this.connectionTimestamps.get(clientId) ?? [];
+    const recent = timestamps.filter(t => now - t < this.WS_RATE_WINDOW_MS);
+    recent.push(now);
+    this.connectionTimestamps.set(clientId, recent);
+    if (recent.length > this.WS_RATE_LIMIT) {
+      return false;
+    }
+    return true;
+  }
 
   constructor(
     private readonly debateService: DebateService,
@@ -126,6 +142,7 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
       this.socketBrainstormMap.delete(client.id);
     }
     this.socketUserMap.delete(client.id);
+    this.connectionTimestamps.delete(client.id);
     this.logger.log(`Client disconnected: ${client.id}`);
   }
 
@@ -180,6 +197,25 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
       return;
     }
 
+    // Security: validate debate ID format
+    if (!isValidId(payload.debateId)) {
+      client.emit('debate:error', { message: 'Invalid debate ID' });
+      return;
+    }
+
+    // Security: rate limit check
+    if (!this.checkConnectionRateLimit(client.id)) {
+      client.emit('debate:error', { message: 'Slow down! Too many messages.' });
+      return;
+    }
+
+    // Security: sanitize user input
+    const sanitized = sanitizeInput(payload.text, payload.debateId);
+    if (sanitized.blocked) {
+      client.emit('debate:error', { message: sanitized.reason ?? 'Message blocked' });
+      return;
+    }
+
     this.clearTypingTimer(client.id);
 
     try {
@@ -190,7 +226,7 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
 
       await this.streamAgentResponse(debateId, userId, {
         type: 'counter',
-        message: payload.text,
+        message: sanitized.sanitized,
       }, client);
     } catch (err) {
       client.emit('debate:error', {
@@ -208,6 +244,18 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
   ) {
     if (!payload?.debateId || !payload?.action?.type) {
       client.emit('debate:error', { message: 'debateId and action.type are required' });
+      return;
+    }
+
+    // Security: validate debate ID format
+    if (!isValidId(payload.debateId)) {
+      client.emit('debate:error', { message: 'Invalid debate ID' });
+      return;
+    }
+
+    // Security: rate limit check
+    if (!this.checkConnectionRateLimit(client.id)) {
+      client.emit('debate:error', { message: 'Slow down! Too many messages.' });
       return;
     }
 
@@ -548,10 +596,29 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
       return;
     }
 
+    // Security: validate brainstorm ID format
+    if (!isValidId(payload.brainstormId)) {
+      client.emit('brainstorm:error', { message: 'Invalid brainstorm ID' });
+      return;
+    }
+
+    // Security: rate limit check
+    if (!this.checkConnectionRateLimit(client.id)) {
+      client.emit('brainstorm:error', { message: 'Slow down! Too many messages.' });
+      return;
+    }
+
+    // Security: sanitize user input
+    const replySanitized = sanitizeInput(payload.text, payload.brainstormId);
+    if (replySanitized.blocked) {
+      client.emit('brainstorm:error', { message: replySanitized.reason ?? 'Message blocked' });
+      return;
+    }
+
     try {
       await this.streamBrainstormAction(payload.brainstormId, {
         type: 'reply',
-        text: payload.text,
+        text: replySanitized.sanitized,
       });
     } catch (err) {
       client.emit('brainstorm:error', {
@@ -591,12 +658,31 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
       return;
     }
 
+    // Security: validate brainstorm ID format
+    if (!isValidId(payload.brainstormId)) {
+      client.emit('brainstorm:error', { message: 'Invalid brainstorm ID' });
+      return;
+    }
+
+    // Security: rate limit check
+    if (!this.checkConnectionRateLimit(client.id)) {
+      client.emit('brainstorm:error', { message: 'Slow down! Too many messages.' });
+      return;
+    }
+
+    // Security: sanitize revision instruction
+    const reviseSanitized = sanitizeInput(payload.instruction);
+    if (reviseSanitized.blocked) {
+      client.emit('brainstorm:error', { message: reviseSanitized.reason ?? 'Revision instruction blocked' });
+      return;
+    }
+
     try {
       await this.streamBrainstormAction(payload.brainstormId, {
         type: 'revise',
         revision: {
           section: payload.section as any,
-          instruction: payload.instruction,
+          instruction: reviseSanitized.sanitized,
         },
       });
     } catch (err) {
