@@ -589,9 +589,10 @@ export class DebateEngine {
 
     const systemPrompt = buildSystemPrompt(persona, promptContext, this.engineConfig);
     const turnPrompt = buildTurnPrompt(persona, promptContext);
+    const conversationMessages = this.buildConversationMessages();
 
     let fullMessage = '';
-    const stream = this.llm.generateStreamRaw(turnPrompt, systemPrompt);
+    const stream = this.llm.generateStreamRaw(turnPrompt, systemPrompt, conversationMessages);
 
     // Buffer all LLM tokens silently — don't stream raw JSON/reasoning to client
     for await (const chunk of stream) {
@@ -1077,8 +1078,9 @@ export class DebateEngine {
 
     const systemPrompt = buildSystemPrompt(persona, context, this.engineConfig);
     const turnPrompt = buildTurnPrompt(persona, context);
+    const conversationMessages = this.buildConversationMessages();
 
-    const raw = await this.llm.generate(turnPrompt, systemPrompt);
+    const raw = await this.llm.generate(turnPrompt, systemPrompt, conversationMessages);
     const parsed = parseLLMResponse(raw);
 
     return {
@@ -1113,8 +1115,9 @@ export class DebateEngine {
 
     const systemPrompt = buildSystemPrompt(persona, context, this.engineConfig);
     const turnPrompt = buildTurnPrompt(persona, context);
+    const conversationMessages = this.buildConversationMessages();
 
-    const raw = await this.llm.generate(turnPrompt, systemPrompt);
+    const raw = await this.llm.generate(turnPrompt, systemPrompt, conversationMessages);
     const parsed = parseLLMResponse(raw);
 
     const awarenessResp: AgentMessageWithAwareness = {
@@ -1173,8 +1176,9 @@ export class DebateEngine {
 
     const systemPrompt = buildSystemPrompt(persona, context, this.engineConfig);
     const attackPrompt = buildAutoAttackPrompt(persona, attackType, context);
+    const conversationMessages = this.buildConversationMessages();
 
-    const raw = await this.llm.generate(attackPrompt, systemPrompt);
+    const raw = await this.llm.generate(attackPrompt, systemPrompt, conversationMessages);
     const parsed = parseLLMResponse(raw);
     return parsed.message;
   }
@@ -1201,10 +1205,35 @@ export class DebateEngine {
 
     const systemPrompt = buildSystemPrompt(persona, context, this.engineConfig);
     const standPrompt = buildLastStandPrompt(persona, standType, context);
+    const conversationMessages = this.buildConversationMessages();
 
-    const raw = await this.llm.generate(standPrompt, systemPrompt);
+    const raw = await this.llm.generate(standPrompt, systemPrompt, conversationMessages);
     const parsed = parseLLMResponse(raw);
     return parsed.message;
+  }
+
+  // ── Private: Build multi-turn conversation messages for LLM API ──
+
+  private buildConversationMessages(maxMessages = 16): Array<{ role: 'user' | 'assistant'; content: string }> {
+    const recent = this.messages.slice(-maxMessages);
+    if (recent.length === 0) return [];
+
+    const result: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+
+    for (const msg of recent) {
+      if (msg.role === 'user') {
+        result.push({ role: 'user', content: msg.message });
+      } else {
+        // Agent messages — prefix with agent name for clarity
+        const speaker = msg.name ?? 'Agent';
+        result.push({ role: 'assistant', content: `[${speaker}]: ${msg.message}` });
+      }
+    }
+
+    // Remove the last message if it's from an assistant — it would be redundant
+    // since the turnPrompt already contains "you are responding to..." context
+    // Actually, keep all — the LLM needs full context including what was just said
+    return result;
   }
 
   // ── Private: Get responding-to target for dynamic prompts ──
