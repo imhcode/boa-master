@@ -159,7 +159,7 @@ export function buildTurnPrompt(
     : 'calm';
 
   const historyBlock = lastMessages.length > 0
-    ? lastMessages.slice(-8).map(m => {
+    ? lastMessages.slice(-3).map(m => {
         const prefix = m.role === 'user' ? '[User]' : `[${m.name ?? 'Agent'}]`;
         return `${prefix}: ${m.message}`;
       }).join('\n')
@@ -213,7 +213,7 @@ export function buildAutoAttackPrompt(
   const { lastMessages, user } = context;
 
   const historyBlock = lastMessages.length > 0
-    ? lastMessages.slice(-5).map(m => {
+    ? lastMessages.slice(-3).map(m => {
         const prefix = m.role === 'user' ? '[User]' : `[${m.name ?? 'Agent'}]`;
         return `${prefix}: ${m.message}`;
       }).join('\n')
@@ -260,7 +260,7 @@ export function buildLastStandPrompt(
   const { lastMessages, user, agents } = context;
 
   const historyBlock = lastMessages.length > 0
-    ? lastMessages.slice(-5).map(m => {
+    ? lastMessages.slice(-3).map(m => {
         const prefix = m.role === 'user' ? '[User]' : `[${m.name ?? 'Agent'}]`;
         return `${prefix}: ${m.message}`;
       }).join('\n')
