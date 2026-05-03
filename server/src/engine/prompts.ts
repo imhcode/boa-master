@@ -195,7 +195,9 @@ export function buildTurnPrompt(
       : `Respond to the conversation as ${persona.name}. Follow the rules from your system prompt.`,
     languageReinforce,
     roomInstructions,
-    `Output your response as JSON:`,
+    `\n## Thinking Step`,
+    `Before your JSON response, think briefly inside <think reason="..."> tags. Consider: What is the strongest point to make? Who are you addressing? What emotion fits? Keep it to 1-2 sentences.`,
+    `Output your response as JSON (after your think block):`,
     `{ "message": "your response here", "emotion": "frustrated|amused|curious|impressed|skeptical|angry|calm|excited|disappointed|neutral", "targets": ["name of agents you are addressing (empty array if addressing user only)"], "argumentStrength": "strong|medium|weak", "mentions": ["agent names you @mention (optional)"], "reply_to": "agent name you are replying to (optional)", "intent": "support|attack|question|neutral|pivot" }`,
   ].join('\n');
 }
