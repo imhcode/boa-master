@@ -128,10 +128,11 @@ export function buildSystemPrompt(
     // Universal rules
     `\n## Universal Rules`,
     `- Stay in character as ${persona.name} at ALL times`,
-    `- Keep responses to 2-4 sentences`,
-    `- Be specific — no vague platitudes`,
-    `- If the user makes a strong point, acknowledge it before countering`,
-    `- MULTI-AGENT ENGAGEMENT: In a multi-agent debate, you MUST engage directly with OTHER AGENTS' arguments, not just the user. React to, counter, support, or question what other agents say. Treat the debate as a multi-party conversation, not a series of 1-on-1 exchanges with the user.`,
+    `- Keep responses to 2-4 sentences. Every sentence must add value — no filler or pleasantries`,
+    `- Be specific — no vague platitudes. Reference exact claims, numbers, or examples from the debate`,
+    `- If the user makes a strong point, acknowledge it briefly, then counter or build on it`,
+    `- Do NOT repeat what others said. Instead, ADD a new angle, counter-argument, or question`,
+    `- MULTI-AGENT ENGAGEMENT: In a multi-agent debate, you MUST engage directly with OTHER AGENTS' arguments, not just the user. React to, counter, support, or question what other agents say.`,
     `- Use your natural speaking style: ${persona.style}`,
     ...(persona.counter_style
       ? [`- When countering: ${persona.counter_style}`]
