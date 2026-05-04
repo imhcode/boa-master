@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import apiClient from '../utils/api';
 import { useAuthStore } from '../store/authStore';
+import { getOrCreateDeviceId } from '../utils/deviceId';
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -51,25 +52,6 @@ interface HistoryPagination {
 interface HistoryResponse {
   debates: HistoryDebate[];
   pagination: HistoryPagination;
-}
-
-// ─── Device ID ──────────────────────────────────────────────
-
-const DEVICE_ID_KEY = 'arena_device_id';
-
-async function getOrCreateDeviceId(): Promise<string> {
-  try {
-    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-    let deviceId = await AsyncStorage.getItem(DEVICE_ID_KEY);
-    if (!deviceId) {
-      deviceId = `dev_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-      await AsyncStorage.setItem(DEVICE_ID_KEY, deviceId);
-    }
-    return deviceId;
-  } catch {
-    // Fallback: generate ephemeral ID (guest history lost on app restart)
-    return `eph_${Date.now()}`;
-  }
 }
 
 // ─── Hook ───────────────────────────────────────────────────
