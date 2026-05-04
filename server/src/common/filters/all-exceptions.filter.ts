@@ -120,6 +120,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
       status = HttpStatus.INTERNAL_SERVER_ERROR;
       message = 'An unexpected error occurred';
       error = 'UNKNOWN_ERROR';
+
+      // Log whatever was thrown for debugging
+      this.logger.warn(
+        `Non-Error thrown: type=${typeof exception} value=${JSON.stringify(exception)}`,
+      );
+      if (exception instanceof Error) {
+        this.logger.error(exception.stack);
+      }
     }
 
     // ── Structured log ──
