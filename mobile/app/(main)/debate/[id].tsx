@@ -43,8 +43,7 @@ import ChatMessage from '../../../src/components/ChatMessage';
 import TypingIndicator from '../../../src/components/TypingIndicator';
 import ActionButtons from '../../../src/components/ActionButtons';
 import DebateHeader from '../../../src/components/DebateHeader';
-import TensionBar from '../../../src/components/TensionBar';
-import AlignmentIndicator from '../../../src/components/AlignmentIndicator';
+import AgentCard from '../../../src/components/AgentCard';
 import HeartRateDisplay from '../../../src/components/HeartRateDisplay';
 
 // --- Backend response types ---
@@ -603,25 +602,16 @@ export default function LiveDebateScreen() {
         agents={agents}
       />
 
-      {/* Status bars */}
-      <View style={styles.statusBars}>
+      {/* Agent cards */}
+      <View style={styles.agentCards}>
         {agents.map((agent) => (
-          <TensionBar
+          <AgentCard
             key={agent.id}
-            agentName={agent.name}
-            value={agent.tension}
-          />
-        ))}
-      </View>
-
-      {/* Alignment indicators */}
-      <View style={styles.alignmentRow}>
-        {agents.map((agent) => (
-          <AlignmentIndicator
-            key={agent.id}
-            agentName={agent.name}
+            name={agent.name}
+            tension={agent.tension}
             alignment={agent.alignment}
             mode={agent.mode}
+            isActive={sessionState.activeAgent === agent.name}
           />
         ))}
       </View>
@@ -731,15 +721,11 @@ const styles = StyleSheet.create({
     fontWeight: Typography.fontWeight.semibold as '600',
     color: Colors.text.primary,
   },
-  statusBars: {
-    paddingVertical: Spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  alignmentRow: {
-    paddingVertical: Spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+  agentCards: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
   },
   chatList: {
     paddingVertical: Spacing.sm,

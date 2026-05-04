@@ -21,6 +21,7 @@ export interface AgentConfig {
   patience: number;
   influence_power: number;
   style: string;
+  initialRole?: 'ally' | 'opponent';
 }
 
 export interface AgentState {
@@ -36,6 +37,7 @@ export interface AgentState {
   };
   hasUsedAutoAttack: boolean;
   hasUsedLastStand: boolean;
+  wasAlly?: boolean;
 }
 
 export interface UserState {

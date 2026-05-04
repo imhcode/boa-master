@@ -574,7 +574,7 @@ export class DebateService {
 
       active = {
         engine,
-        userId: debate.user_id,
+        userId: debate.user_id ?? '',
         debateId: id,
         topic: debate.topic,
         mode,
@@ -585,7 +585,7 @@ export class DebateService {
         createdAt: debate.started_at ?? new Date(),
         agentDbIds,
       };
-      this.activeDebates.set(id, active);
+      this.activeDebates.set(id, active!);
     }
 
     if (!active || active.userId !== userId) {
@@ -891,7 +891,7 @@ export class DebateService {
       leaderboard: scores.map((s, index) => ({
         rank: index + 1,
         userId: s.user_id,
-        displayName: s.user?.display_name ?? 'Anonymous',
+        displayName: 'Anonymous',
         debateId: s.debate_id,
         totalScore: s.total_score,
         logic: s.logic_score,
@@ -1008,14 +1008,11 @@ export class DebateService {
     // ── Update user stats ─────────────────────────────────────
     if (userId && userId !== 'anonymous') {
       const isWin = ['S', 'A', 'B'].includes(fullScore.grade);
-      await this.userRepo.increment(
-        { id: userId },
-        {
-          xp: fullScore.xpEarned,
-          debates_completed: 1,
-          ...(isWin ? { wins: 1 } : {}),
-        },
-      );
+      await this.userRepo.increment({ id: userId }, 'xp', fullScore.xpEarned);
+      await this.userRepo.increment({ id: userId }, 'debates_completed', 1);
+      if (isWin) {
+        await this.userRepo.increment({ id: userId }, 'wins', 1);
+      }
 
       // Recalculate level based on new XP
       const updatedUser = await this.userRepo.findOne({ where: { id: userId } });
@@ -1118,10 +1115,14 @@ export class DebateService {
   // ── Get User Stats ────────────────────────────────────────────
 
   async getStats(userId: string) {
-    const user = await this.userRepo.findOne({ where: { id: userId } });
-    if (!user) {
-      return null;
+    // Guest users have device_id format (dev_xxx) — no User row in table
+    const isGuest = userId.startsWith('dev_');
+
+    let user = null;
+    if (!isGuest) {
+      user = await this.userRepo.findOne({ where: { id: userId } });
     }
+    // For guests, user will be null — stats derived entirely from scores
 
     // Aggregate from scores table
     const scoreStats = await this.scoreRepo
@@ -1134,12 +1135,12 @@ export class DebateService {
       .getRawOne();
 
     const totalDebates = parseInt(scoreStats.totalDebates, 10) || 0;
-    const wins = user.wins || 0;
+    const wins = user?.wins || 0;
     const losses = totalDebates - wins;
     const winRate = totalDebates > 0 ? Math.round((wins / totalDebates) * 100) : 0;
 
     // Calculate level info
-    const levelInfo = calculateLevel(user.xp);
+    const levelInfo = calculateLevel(user?.xp || 0);
 
     // Get recent 5 grades from debate results
     const recentDebates = await this.debateRepo.find({
@@ -1159,8 +1160,8 @@ export class DebateService {
       winRate,
       avgScore: Math.round(parseFloat(scoreStats.avgScore) || 0),
       bestScore: parseInt(scoreStats.bestScore, 10) || 0,
-      totalXP: user.xp || 0,
-      level: user.level || 1,
+      totalXP: user?.xp || 0,
+      level: user?.level || 1,
       currentLevelXP: levelInfo.currentXP,
       nextLevelXP: levelInfo.nextLevelXP,
       levelProgress: levelInfo.progress,

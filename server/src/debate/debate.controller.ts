@@ -62,7 +62,6 @@ export class DebateController {
    * GET /debate/history?page=1&limit=20
    * NOTE: Must be defined before /:id to avoid route conflict.
    */
-  @Public()
   @Get('history')
   async history(
     @Req() req: Request,

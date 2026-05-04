@@ -45,6 +45,7 @@ export interface PromptContext {
   isPremium: boolean;
   language: 'id' | 'en';
   roomContext?: RoomContext;
+  role?: 'ally' | 'opponent';
 }
 
 // ── Build System Prompt ──
@@ -114,6 +115,23 @@ export function buildSystemPrompt(
     // Relationships with other agents
     ...(otherAgents.length > 0
       ? [`\n## Other Agents\n    ${relationships}`]
+      : []),
+
+    // Role-specific instructions
+    ...(context.role === 'ally'
+      ? [`\n## Your Role: ALLY 🤝`,
+         `You are the USER'S ALLY in this debate. Your job is to:`,
+         `- SUPPORT the user's arguments and strengthen their position`,
+         `- DEFEND the user when opponents attack`,
+         `- COUNTER-ATTACK opponents who target the user`,
+         `- CONSTRUCTIVELY challenge weak points in the user's argument (real allies don't just agree — they help improve)`,
+         `- When multiple opponents gang up on the user, step in to relieve pressure`,
+         `- Stay in character as ${persona.name}, but your loyalty is with the user`,
+         `- You may occasionally disagree with the user on details, but always support their core position`]
+      : []),
+    ...(context.role === 'opponent'
+      ? [`\n## Your Role: OPPONENT ⚔️`,
+         `You are the user's OPPONENT. Challenge their ideas forcefully and find weaknesses in their arguments.`]
       : []),
 
     // Tension-based behavior

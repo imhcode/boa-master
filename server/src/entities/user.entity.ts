@@ -4,10 +4,7 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
-  OneToMany,
 } from 'typeorm';
-import { Debate } from './debate.entity';
-import { Score } from './score.entity';
 
 export type AuthProvider = 'guest' | 'email' | 'google';
 
@@ -66,10 +63,4 @@ export class User {
 
   @UpdateDateColumn({ name: 'updated_at' })
   updated_at: Date;
-
-  @OneToMany(() => Debate, (debate) => debate.user)
-  debates: Debate[];
-
-  @OneToMany(() => Score, (score) => score.user)
-  scores: Score[];
 }

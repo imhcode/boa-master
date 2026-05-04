@@ -1,9 +1,10 @@
 // ============================================================
 // BY ONE AYO — Debate Header Component
-// Topic, turn counter, agent status dots, phase indicator
+// Topic (expandable), turn counter, agent status dots, phase indicator
 // ============================================================
 
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Colors from '../theme/colors';
 import Spacing from '../theme/spacing';
@@ -48,15 +49,30 @@ export default function DebateHeader({
   agents,
 }: DebateHeaderProps) {
   const phaseLabel = getPhaseLabel(phase);
+  const [topicExpanded, setTopicExpanded] = useState(false);
 
   return (
     <View style={styles.container}>
-      {/* Top row: topic + turn */}
+      {/* Top row: topic (expandable) + turn */}
       <View style={styles.topRow}>
-        <Text style={styles.topic} numberOfLines={1}>
-          {topic}
-        </Text>
-        <Text style={styles.turn}>Turn {turn}</Text>
+        <Pressable
+          style={styles.topicPressable}
+          onPress={() => setTopicExpanded((prev) => !prev)}
+          accessibilityLabel={topicExpanded ? 'Collapse topic' : 'Expand topic'}
+        >
+          <Text
+            style={styles.topic}
+            numberOfLines={topicExpanded ? undefined : 1}
+          >
+            {topic}
+          </Text>
+          {!topicExpanded && topic.length > 30 && (
+            <Text style={styles.topicExpandHint}>...</Text>
+          )}
+        </Pressable>
+        <View style={styles.turnBadge}>
+          <Text style={styles.turn}>Turn {turn}</Text>
+        </View>
       </View>
 
       {/* Phase indicator */}
@@ -99,12 +115,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 2,
   },
+  topicPressable: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: Spacing.sm,
+  },
   topic: {
     flex: 1,
     fontSize: Typography.fontSize.sm,
     fontWeight: Typography.fontWeight.medium as '500',
     color: Colors.text.primary,
-    marginRight: Spacing.sm,
+  },
+  topicExpandHint: {
+    fontSize: Typography.fontSize.sm,
+    fontWeight: Typography.fontWeight.bold as '700',
+    color: Colors.accent.primary,
+    marginLeft: 2,
+  },
+  turnBadge: {
+    backgroundColor: Colors.surface.elevated,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: 8,
   },
   turn: {
     fontSize: Typography.fontSize.xs,

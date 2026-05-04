@@ -3,10 +3,10 @@ import {
   PrimaryGeneratedColumn,
   Column,
   ManyToOne,
+  JoinColumn,
   CreateDateColumn,
 } from 'typeorm';
 import { Debate } from './debate.entity';
-import { User } from './user.entity';
 
 @Entity('scores')
 export class Score {
@@ -16,8 +16,8 @@ export class Score {
   @Column({ type: 'uuid' })
   debate_id: string;
 
-  @Column({ type: 'uuid' })
-  user_id: string;
+  @Column({ type: 'varchar', nullable: true })
+  user_id: string | null;
 
   @Column({ type: 'int', name: 'logic_score', default: 0 })
   logic_score: number;
@@ -44,8 +44,6 @@ export class Score {
   created_at: Date;
 
   @ManyToOne(() => Debate)
+  @JoinColumn({ name: 'debate_id' })
   debate: Debate;
-
-  @ManyToOne(() => User, (user) => user.scores)
-  user: User;
 }
