@@ -6,6 +6,7 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect } from 'react';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
@@ -13,8 +14,13 @@ import Typography from '../../../src/theme/typography';
 import { useUserStore } from '../../../src/store/userStore';
 
 export default function DebateScreen() {
-  const { totalDebates, xp } = useUserStore();
+  const { totalDebates, xp, winRate, level, isLoadingStats, fetchStats } = useUserStore();
   const insets = useSafeAreaInsets();
+
+  // Fetch stats from server on mount
+  useEffect(() => {
+    fetchStats();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.xxl }]}>
@@ -27,18 +33,25 @@ export default function DebateScreen() {
       {/* Stats Row */}
       <View style={styles.statsRow}>
         <View style={styles.statCard}>
-          <Text style={styles.statValue}>{totalDebates}</Text>
+          <Text style={styles.statValue}>{isLoadingStats ? '...' : totalDebates}</Text>
           <Text style={styles.statLabel}>Debates</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={styles.statValue}>{xp}</Text>
+          <Text style={styles.statValue}>{isLoadingStats ? '...' : xp}</Text>
           <Text style={styles.statLabel}>XP</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={styles.statValue}>--</Text>
+          <Text style={styles.statValue}>{isLoadingStats ? '...' : `${Math.round(winRate)}%`}</Text>
           <Text style={styles.statLabel}>Win Rate</Text>
         </View>
       </View>
+
+      {/* Level Badge */}
+      {!isLoadingStats && (
+        <View style={styles.levelBadge}>
+          <Text style={styles.levelBadgeText}>Lv. {level}</Text>
+        </View>
+      )}
 
       {/* Hero Section */}
       <View style={styles.hero}>
@@ -106,7 +119,20 @@ const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.sm,
+  },
+  levelBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: Colors.accent.primary,
+    borderRadius: 20,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    marginBottom: Spacing.xl,
+  },
+  levelBadgeText: {
+    fontSize: Typography.fontSize.sm,
+    fontWeight: Typography.fontWeight.bold as '700',
+    color: Colors.text.primary,
   },
   statCard: {
     flex: 1,

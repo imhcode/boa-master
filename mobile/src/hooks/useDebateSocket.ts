@@ -261,6 +261,14 @@ export default function useDebateSocket({ debateId, events }: UseDebateSocketOpt
     socket.on('end', (data: { result: unknown }) => {
       setState((s) => ({ ...s, phase: 'end' }));
       events?.onEnd?.(data);
+
+      // Refresh user stats from server after debate ends
+      try {
+        const { useUserStore } = require('../store/userStore');
+        useUserStore.getState().fetchStats();
+      } catch {
+        // Ignore if store not available
+      }
     });
 
     // --- Error ---
