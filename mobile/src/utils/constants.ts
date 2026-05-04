@@ -5,7 +5,7 @@
 
 /** Base URL for the REST API */
 export const API_BASE_URL: string =
-  process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:3000';
+  process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
 
 /** WebSocket URL for real-time debate events */
 export const WS_URL: string =
