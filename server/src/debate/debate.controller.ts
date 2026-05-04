@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { Public } from '../auth/public.decorator';
-import { DebateService, StartDebateBody, ActionBody } from './debate.service';
+import { DebateService, StartDebateBody, QuickMatchBody, ActionBody } from './debate.service';
 
 @Controller('debate')
 export class DebateController {
@@ -42,6 +42,19 @@ export class DebateController {
   ) {
     const userId = this.resolveUserId(req);
     return this.debateService.startDebate(userId, dto);
+  }
+
+  /**
+   * Quick Match — random persona + optional/random topic, auto-start debate.
+   * POST /debate/quickmatch
+   */
+  @Post('quickmatch')
+  async quickMatch(
+    @Req() req: Request,
+    @Body() dto: QuickMatchBody,
+  ) {
+    const userId = this.resolveUserId(req);
+    return this.debateService.quickMatch(userId, dto);
   }
 
   /**

@@ -37,8 +37,13 @@ interface ActiveDebate {
 
 export class StartDebateBody {
   idea!: string;
-  agents!: string[];
+  agents!: string[] | undefined;
   mode?: '1v1' | 'multi';
+  language?: 'id' | 'en';
+}
+
+export class QuickMatchBody {
+  idea?: string;
   language?: 'id' | 'en';
 }
 
@@ -196,6 +201,65 @@ export class DebateService {
       session: engine.getSessionState(),
       user: engine.getUserState(),
       status: 'active',
+    };
+  }
+
+  // ── Quick Match ─────────────────────────────────────────────────
+
+  private readonly QUICK_TOPICS = [
+    'Social media does more harm than good to democracy',
+    'Artificial intelligence will replace most jobs within 20 years',
+    'Universal basic income should be a human right',
+    'Climate change requires immediate radical action, not gradual reform',
+    'Space exploration is a waste of Earth\'s resources',
+    'Schools should teach financial literacy as a core subject',
+    'Remote work is the future of most industries',
+    'Genetic engineering of humans should be banned',
+    'The voting age should be lowered to 16 globally',
+    'Cancel culture undermines free speech and intellectual growth',
+    'Public universities should be completely free for everyone',
+    'Social media platforms should be held legally responsible for user content',
+    'The death penalty should be abolished worldwide',
+    'Gaming should be recognized as a legitimate professional sport',
+    'Meat consumption should be significantly reduced to fight climate change',
+    'Everyone should learn to code in school',
+    'Electric vehicles are the ultimate solution to transportation pollution',
+    'The four-day work week should become the global standard',
+    'Artificial consciousness is possible and inevitable',
+    'Free markets are better than government regulation at solving societal problems',
+  ];
+
+  private randomTopic(): string {
+    return this.QUICK_TOPICS[Math.floor(Math.random() * this.QUICK_TOPICS.length)];
+  }
+
+  async quickMatch(userId: string, dto: QuickMatchBody) {
+    // Filter to non-premium, easy/medium personas
+    const pool = PERSONAS.filter(
+      (p) => !p.is_premium && (p.difficulty === 'easy' || p.difficulty === 'medium'),
+    );
+    if (pool.length === 0) {
+      throw new BadRequestException('No quick-match personas available');
+    }
+
+    const persona = pool[Math.floor(Math.random() * pool.length)];
+    const topic = dto.idea?.trim() ? dto.idea.trim() : this.randomTopic();
+
+    const result = await this.startDebate(userId, {
+      idea: topic,
+      agents: [persona.key],
+      mode: '1v1',
+      language: dto.language ?? 'id',
+    });
+
+    return {
+      ...result,
+      matchedPersona: {
+        key: persona.key,
+        name: persona.name,
+        emoji: persona.emoji,
+        difficulty: persona.difficulty,
+      },
     };
   }
 
