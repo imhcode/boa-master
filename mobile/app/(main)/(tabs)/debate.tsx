@@ -6,21 +6,51 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
 import Typography from '../../../src/theme/typography';
 import { useUserStore } from '../../../src/store/userStore';
+import apiClient from '../../../src/utils/api';
+import { getOrCreateDeviceId } from '../../../src/utils/deviceId';
 
 export default function DebateScreen() {
   const { totalDebates, xp, winRate, level, isLoadingStats, fetchStats } = useUserStore();
   const insets = useSafeAreaInsets();
+  const [quickMatching, setQuickMatching] = useState(false);
 
   // Fetch stats from server on mount
   useEffect(() => {
     fetchStats();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleQuickMatch = useCallback(async () => {
+    if (quickMatching) return;
+    setQuickMatching(true);
+
+    try {
+      const deviceId = await getOrCreateDeviceId();
+      const { data } = await apiClient.post<{
+        id: string;
+        userId?: string;
+        matchedPersona?: { key: string; name: string; emoji: string };
+      }>('/debate/quickmatch', {}, {
+        headers: { 'x-device-id': deviceId },
+        skipAuth: true,
+        timeout: 15000,
+      });
+
+      const userIdParam = data.userId
+        ? `?userId=${encodeURIComponent(data.userId)}`
+        : '';
+      router.push(`/(main)/debate/${data.id}${userIdParam}`);
+    } catch {
+      // Silently fail — user can retry
+    } finally {
+      setQuickMatching(false);
+    }
+  }, [quickMatching]);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.xxl }]}>
@@ -73,9 +103,9 @@ export default function DebateScreen() {
 
       {/* Quick Actions */}
       <View style={styles.quickActions}>
-        <Pressable style={styles.quickAction}>
-          <Text style={styles.quickActionEmoji}>🎯</Text>
-          <Text style={styles.quickActionText}>Quick Match</Text>
+        <Pressable style={styles.quickAction} onPress={handleQuickMatch}>
+          <Text style={styles.quickActionEmoji}>{quickMatching ? '⏳' : '🎯'}</Text>
+          <Text style={styles.quickActionText}>{quickMatching ? 'Matching...' : 'Quick Match'}</Text>
         </Pressable>
         <Pressable style={styles.quickAction}>
           <Text style={styles.quickActionEmoji}>👥</Text>
