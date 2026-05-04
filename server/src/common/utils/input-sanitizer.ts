@@ -34,7 +34,7 @@ const PROMPT_INJECTION_PATTERNS = [
   /\bsecret\s+(instructions?|prompt|rules?|system)\b/gi,
 
   // Jailbreak / DAN-style attempts
-  /\bDAN\b/gi,
+  /\bDAN\b(?!\/)/, // DAN jailbreak — uppercase only, not "dan" (Indonesian "and")
   /\bdo\s+anything\s+now\b/gi,
   /\bjailbreak\b/gi,
   /\buncensored?\b/gi,
