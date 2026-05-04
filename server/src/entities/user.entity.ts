@@ -58,6 +58,9 @@ export class User {
   @Column({ type: 'int', default: 0 })
   debates_completed: number;
 
+  @Column({ type: 'int', default: 0 })
+  wins: number;
+
   @CreateDateColumn({ name: 'created_at' })
   created_at: Date;
 
