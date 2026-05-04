@@ -11,7 +11,8 @@ build/
 
 # Env
 .env
-.env.local
+.env*.docker
+.env*.local
 .env.backup
 
 # Editor
