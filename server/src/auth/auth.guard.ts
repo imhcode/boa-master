@@ -40,6 +40,9 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     if (err && (err.name === 'UnauthorizedError' || err.message?.includes('jwt') || err.status === 401)) {
       return null;
     }
+    // No token provided (err=null, user=null) — guest mode
+    if (!err && !user) return null;
+    // Unexpected error — propagate
     throw err;
   }
 }
