@@ -90,6 +90,36 @@ export class DebateController {
   }
 
   /**
+   * Get user debate stats (XP, level, win rate, etc).
+   * GET /debate/stats
+   * NOTE: Must be defined before /:id to avoid route conflict.
+   */
+  @Public()
+  @Get('stats')
+  async stats(@Req() req: Request) {
+    const userId = this.resolveUserId(req);
+    const stats = await this.debateService.getStats(userId);
+    if (!stats) {
+      return {
+        totalDebates: 0,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        winRate: 0,
+        avgScore: 0,
+        bestScore: 0,
+        totalXP: 0,
+        level: 1,
+        currentLevelXP: 0,
+        nextLevelXP: 100,
+        levelProgress: 0,
+        recentGrades: [],
+      };
+    }
+    return stats;
+  }
+
+  /**
    * Get debate state (for reconnect or polling).
    * GET /debate/:id
    */
