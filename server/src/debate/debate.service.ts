@@ -7,13 +7,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { Debate as DebateEntity, Agent as AgentEntity, Turn as TurnEntity, Score as ScoreEntity } from '../entities';
 import { RoomRelation as RoomRelationEntity, RoomEvent as RoomEventEntity } from '../entities';
+import { User as UserEntity } from '../entities';
 import { PERSONAS } from '../data/personas';
 import { DebateEngine, DebateEngineConfig } from '../engine/debate-engine';
 import type { LLMConfig } from '../engine/llm-client';
 import type { DebateMode } from '../types/debate.types';
 import type { TurnResult } from '../engine/types';
 import type { StreamChunk } from '../engine/types';
-import { scoreTurn, calculateFinalScore, calculateDebateResult, type TurnScore } from '../engine/scoring';
+import { scoreTurn, calculateFinalScore, calculateDebateResult, calculateLevel, type TurnScore } from '../engine/scoring';
 import { sanitizeTopic, sanitizeInput } from '../common/utils/input-sanitizer';
 
 // ─── Types ──────────────────────────────────────────────────────────
@@ -66,6 +67,8 @@ export class DebateService {
     private readonly roomRelationRepo: Repository<RoomRelationEntity>,
     @InjectRepository(RoomEventEntity)
     private readonly roomEventRepo: Repository<RoomEventEntity>,
+    @InjectRepository(UserEntity)
+    private readonly userRepo: Repository<UserEntity>,
   ) {}
 
   // ── Start Debate ─────────────────────────────────────────────────
@@ -938,6 +941,29 @@ export class DebateService {
     });
     await this.scoreRepo.save(scoreEntity);
 
+    // ── Update user stats ─────────────────────────────────────
+    if (userId && userId !== 'anonymous') {
+      const isWin = ['S', 'A', 'B'].includes(fullScore.grade);
+      await this.userRepo.increment(
+        { id: userId },
+        {
+          xp: fullScore.xpEarned,
+          debates_completed: 1,
+          ...(isWin ? { wins: 1 } : {}),
+        },
+      );
+
+      // Recalculate level based on new XP
+      const updatedUser = await this.userRepo.findOne({ where: { id: userId } });
+      if (updatedUser) {
+        const levelInfo = calculateLevel(updatedUser.xp);
+        if (updatedUser.level !== levelInfo.level) {
+          updatedUser.level = levelInfo.level;
+          await this.userRepo.save(updatedUser);
+        }
+      }
+    }
+
     // Update debate status
     await this.debateRepo.update(id, {
       status: 'finished',
@@ -1023,6 +1049,59 @@ export class DebateService {
       metadata: metadata ?? null,
     });
     return this.roomEventRepo.save(event);
+  }
+
+  // ── Get User Stats ────────────────────────────────────────────
+
+  async getStats(userId: string) {
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (!user) {
+      return null;
+    }
+
+    // Aggregate from scores table
+    const scoreStats = await this.scoreRepo
+      .createQueryBuilder('s')
+      .select('COUNT(*)', 'totalDebates')
+      .addSelect('COALESCE(AVG(s.total_score), 0)', 'avgScore')
+      .addSelect('COALESCE(MAX(s.total_score), 0)', 'bestScore')
+      .addSelect('COALESCE(SUM(s.xp_gained), 0)', 'totalXPGained')
+      .where('s.user_id = :userId', { userId })
+      .getRawOne();
+
+    const totalDebates = parseInt(scoreStats.totalDebates, 10) || 0;
+    const wins = user.wins || 0;
+    const losses = totalDebates - wins;
+    const winRate = totalDebates > 0 ? Math.round((wins / totalDebates) * 100) : 0;
+
+    // Calculate level info
+    const levelInfo = calculateLevel(user.xp);
+
+    // Get recent 5 grades from debate results
+    const recentDebates = await this.debateRepo.find({
+      where: { user_id: userId, status: 'finished' },
+      order: { finished_at: 'DESC' },
+      take: 5,
+    });
+    const recentGrades = recentDebates
+      .map(d => d.result?.grade)
+      .filter(Boolean);
+
+    return {
+      totalDebates,
+      wins,
+      losses: Math.max(0, losses),
+      draws: 0,
+      winRate,
+      avgScore: Math.round(parseFloat(scoreStats.avgScore) || 0),
+      bestScore: parseInt(scoreStats.bestScore, 10) || 0,
+      totalXP: user.xp || 0,
+      level: user.level || 1,
+      currentLevelXP: levelInfo.currentXP,
+      nextLevelXP: levelInfo.nextLevelXP,
+      levelProgress: levelInfo.progress,
+      recentGrades,
+    };
   }
 
   // ── Private Helpers ──────────────────────────────────────────────
