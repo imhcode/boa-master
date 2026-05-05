@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { adminApi } from '@/lib/api';
+import { api } from '@/lib/api';
 
 interface AuthUser {
   id: string;
@@ -30,13 +30,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const savedUser = localStorage.getItem('admin_user');
     if (saved && savedUser) {
       setToken(saved);
-      setUser(JSON.parse(savedUser));
+      try {
+        setUser(JSON.parse(savedUser));
+      } catch {
+        localStorage.removeItem('admin_user');
+      }
     }
     setLoading(false);
   }, []);
 
   const login = async (email: string, password: string) => {
-    const res = await adminApi.login(email, password);
+    const res = await api.login(email, password);
     setToken(res.access_token);
     setUser(res.user);
     localStorage.setItem('admin_token', res.access_token);

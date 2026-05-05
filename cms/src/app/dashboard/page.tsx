@@ -1,39 +1,28 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { adminApi } from '@/lib/api';
+import { api, DashboardStats } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AdminLayout } from '@/components/admin-layout';
 import { Users, Swords, Lightbulb, Activity, TrendingUp, Clock } from 'lucide-react';
 
-interface DashboardData {
-  totalUsers: number;
-  totalDebates: number;
-  totalBrainstorms: number;
-  activeDebates: number;
-  newUsersToday: number;
-  newUsersThisMonth: number;
-  debatesToday: number;
-  debatesThisMonth: number;
-  dau: number;
-  mau: number;
-}
-
 export default function DashboardPage() {
   const { token } = useAuth();
-  const [data, setData] = useState<DashboardData | null>(null);
+  const [data, setData] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!token) return;
-    adminApi.getDashboard(token)
+    api.getDashboard()
       .then(setData)
-      .catch(console.error)
+      .catch(err => setError(err.message))
       .finally(() => setLoading(false));
   }, [token]);
 
-  if (loading) return <AdminLayout><div>Loading...</div></AdminLayout>;
+  if (loading) return <AdminLayout><div className="flex items-center justify-center py-20"><p className="text-muted-foreground">Loading dashboard...</p></div></AdminLayout>;
+  if (error) return <AdminLayout><div className="rounded-lg border border-destructive/50 bg-destructive/10 p-6"><p className="text-destructive font-medium">Error: {error}</p><p className="text-sm text-muted-foreground mt-1">Pastikan backend berjalan di {process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'}</p></div></AdminLayout>;
 
   const stats = [
     { label: 'Total Users', value: data?.totalUsers ?? 0, icon: Users },
