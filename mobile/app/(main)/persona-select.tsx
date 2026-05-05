@@ -42,6 +42,8 @@ const FILTER_TABS: { key: FilterTab; label: string }[] = [
   { key: "premium", label: "Premium" },
 ];
 
+type AgentRole = 'ally' | 'opponent';
+
 const MAX_AGENTS = 3;
 
 // --- Filter logic ---
@@ -73,7 +75,7 @@ export default function PersonaSelectScreen() {
   const params = useLocalSearchParams<{ idea?: string }>();
   const language = useUIStore((s) => s.language);
   const insets = useSafeAreaInsets();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selection, setSelection] = useState<Map<string, AgentRole>>(new Map());
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [starting, setStarting] = useState(false);
@@ -94,22 +96,47 @@ export default function PersonaSelectScreen() {
     );
   }, [activeTab, searchQuery]);
 
+  // Track selected count for limit
+  const selectedSize = selection.size;
+  const hasAlly = Array.from(selection.values()).some((r) => r === 'ally');
+
   const togglePersona = useCallback((key: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
+    setSelection((prev) => {
+      const next = new Map(prev);
       if (next.has(key)) {
         next.delete(key);
       } else if (next.size < MAX_AGENTS) {
-        next.add(key);
+        // First agent = ally, rest = opponent
+        const role: AgentRole = !hasAlly || prev.size === 0 ? 'ally' : 'opponent';
+        next.set(key, role);
+      }
+      return next;
+    });
+  }, [hasAlly]);
+
+  const toggleRole = useCallback((key: string) => {
+    setSelection((prev) => {
+      const next = new Map(prev);
+      const current = next.get(key);
+      if (current === 'ally') {
+        // Switch this one to opponent — remove old ally status
+        next.set(key, 'opponent');
+      } else if (current === 'opponent') {
+        // Switch this one to ally — demote existing ally to opponent
+        for (const [k, v] of next) {
+          if (v === 'ally') next.set(k, 'opponent');
+        }
+        next.set(key, 'ally');
       }
       return next;
     });
   }, []);
 
   const handleStart = useCallback(async () => {
-    if (selected.size === 0 || starting) return;
+    if (selection.size === 0 || starting) return;
 
-    const selectedKeys = Array.from(selected);
+    const selectedKeys = Array.from(selection.keys());
+    const roles = Object.fromEntries(selection.entries());
 
     setStarting(true);
     setStartError("");
@@ -122,6 +149,8 @@ export default function PersonaSelectScreen() {
       }>("/debate/start", {
         idea,
         agents: selectedKeys,
+        mode: selectedKeys.length > 1 ? 'multi' : '1v1',
+        roles,
         language,
       });
 
@@ -137,7 +166,7 @@ export default function PersonaSelectScreen() {
     } finally {
       setStarting(false);
     }
-  }, [selected, idea, starting, language]);
+  }, [selection, idea, starting, language]);
 
   const handleEditIdea = () => {
     router.push({
@@ -146,7 +175,7 @@ export default function PersonaSelectScreen() {
     });
   };
 
-  const isAtLimit = selected.size >= MAX_AGENTS;
+  const isAtLimit = selectedSize >= MAX_AGENTS;
 
   return (
     <KeyboardAvoidingView
@@ -163,9 +192,9 @@ export default function PersonaSelectScreen() {
         <Pressable onPress={() => router.back()} hitSlop={12}>
           <Text style={styles.backText}>← Back</Text>
         </Pressable>
-        <Text style={styles.headerTitle}>Choose Opponents</Text>
+        <Text style={styles.headerTitle}>Choose Your Team</Text>
         <Text style={styles.headerSubtitle}>
-          Select 1–{MAX_AGENTS} personas to debate with
+          🤝 1 Ally + ⚔️ 1–2 Opponents (long press to toggle role)
         </Text>
       </View>
 
@@ -233,12 +262,14 @@ export default function PersonaSelectScreen() {
       <View style={styles.selectionBar}>
         <View style={styles.selectionInfo}>
           <Text style={styles.selectionText}>
-            {selected.size} of {MAX_AGENTS} selected
+            {selectedSize} of {MAX_AGENTS} selected
           </Text>
+          {hasAlly && <Text style={styles.allyText}> 🤝</Text>}
+          {selectedSize > 1 && !hasAlly && <Text style={styles.noAllyText}> ⚠️ No ally</Text>}
           {isAtLimit && <Text style={styles.limitText}>— limit reached</Text>}
         </View>
-        {selected.size > 0 && (
-          <Pressable onPress={() => setSelected(new Set())}>
+        {selectedSize > 0 && (
+          <Pressable onPress={() => setSelection(new Map())}>
             <Text style={styles.clearText}>Clear</Text>
           </Pressable>
         )}
@@ -255,9 +286,11 @@ export default function PersonaSelectScreen() {
         renderItem={({ item }) => (
           <PersonaCard
             persona={item}
-            selected={selected.has(item.key)}
-            disabled={isAtLimit && !selected.has(item.key)}
+            selected={selection.has(item.key)}
+            role={selection.get(item.key) ?? null}
+            disabled={isAtLimit && !selection.has(item.key)}
             onPress={() => togglePersona(item.key)}
+            onLongPress={() => selection.has(item.key) && toggleRole(item.key)}
           />
         )}
         showsVerticalScrollIndicator={false}
@@ -277,16 +310,16 @@ export default function PersonaSelectScreen() {
         <Pressable
           style={[
             styles.startButton,
-            (selected.size === 0 || starting) && styles.buttonDisabled,
+            (selectedSize === 0 || starting) && styles.buttonDisabled,
           ]}
           onPress={handleStart}
-          disabled={selected.size === 0 || starting}
+          disabled={selectedSize === 0 || starting}
         >
           {starting ? (
             <ActivityIndicator color={Colors.text.primary} />
           ) : (
             <Text style={styles.startButtonText}>
-              Start Debate{selected.size > 0 ? ` (${selected.size})` : ""}
+              Start Debate{selectedSize > 0 ? ` (${selectedSize})` : ""}
             </Text>
           )}
         </Pressable>
@@ -437,6 +470,14 @@ const styles = StyleSheet.create({
     fontSize: Typography.fontSize.sm,
     color: Colors.text.muted,
     marginLeft: Spacing.xs,
+  },
+  allyText: {
+    fontSize: Typography.fontSize.md,
+  },
+  noAllyText: {
+    fontSize: Typography.fontSize.xs,
+    color: Colors.warning,
+    fontWeight: Typography.fontWeight.medium as '500',
   },
   clearText: {
     fontSize: Typography.fontSize.md,
