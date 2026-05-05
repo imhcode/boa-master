@@ -60,6 +60,7 @@ interface DebateStateResponse {
     alignment: number;
     trust_to_user: number;
     mode: string;
+    role?: string;
     aggressiveness: number;
     patience: number;
     influence_power: number;
@@ -611,6 +612,7 @@ export default function LiveDebateScreen() {
             tension={agent.tension}
             alignment={agent.alignment}
             mode={agent.mode}
+            role={(agent.role === 'ally' || agent.role === 'opponent') ? agent.role : undefined}
             isActive={sessionState.activeAgent === agent.name}
           />
         ))}

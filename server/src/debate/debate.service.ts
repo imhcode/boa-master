@@ -287,6 +287,7 @@ export class DebateService {
           trust_to_user: a.trust,
           trust: a.trust,
           mode: a.mode,
+          role: a.config.initialRole ?? (a.wasAlly ? 'ally' : 'opponent'),  // initial assigned role
           aggressiveness: a.config.aggressiveness,
           patience: a.config.patience,
           influence_power: a.config.influence_power,
@@ -344,6 +345,7 @@ export class DebateService {
         trust_to_user: a.trust,
         trust: a.trust,
         mode: a.role,
+        role: a.role,  // initial assigned role from DB
         style: a.style,
         aggressiveness: (a.aggressiveness ?? 50) / 100,
         patience: (a.patience ?? 50) / 100,

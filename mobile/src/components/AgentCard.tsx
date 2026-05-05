@@ -17,6 +17,7 @@ type AgentCardProps = {
   tension: number;       // 0-100
   alignment: number;     // -100 to +100
   mode: AgentMode;
+  role?: 'ally' | 'opponent';  // initial assigned role (distinct from dynamic mode)
   isActive?: boolean;     // true if currently speaking
 };
 
@@ -61,6 +62,7 @@ export default function AgentCard({
   tension,
   alignment,
   mode,
+  role,
   isActive = false,
 }: AgentCardProps) {
   const glowAnim = useRef(new Animated.Value(isActive ? 1 : 0)).current;
@@ -115,6 +117,14 @@ export default function AgentCard({
           {getAlignmentEmoji(alignment)}
         </View>
         <View style={styles.badges}>
+          {/* Role badge (initial assigned role) */}
+          {role && (
+            <View style={[styles.roleBadge, { backgroundColor: role === 'ally' ? 'rgba(0,184,148,0.2)' : 'rgba(214,48,49,0.2)' }]}>
+              <Text style={[styles.roleText, { color: role === 'ally' ? Colors.alignment.ally : Colors.alignment.opponent }]}>
+                {role === 'ally' ? '🤝' : '⚔️'}
+              </Text>
+            </View>
+          )}
           {/* Mode badge */}
           <View style={[styles.modeBadge, { backgroundColor: modeConfig.bg }]}>
             <Text style={[styles.modeText, { color: modeConfig.color }]}>
@@ -196,6 +206,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 6,
+  },
+  roleBadge: {
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  roleText: {
+    fontSize: 10,
   },
   modeText: {
     fontSize: 9,
