@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Get,
+  Patch,
   Body,
   Req,
 } from '@nestjs/common';
@@ -14,6 +15,7 @@ import { GoogleAuthDto } from './dto/google-auth.dto';
 import { VerifyPinDto } from './dto/verify-pin.dto';
 import { ResendPinDto } from './dto/resend-pin.dto';
 import { LinkEmailDto } from './dto/link-email.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -93,5 +95,14 @@ export class AuthController {
   @Post('link-google')
   async linkGoogle(@Req() req: Request, @Body() dto: GoogleAuthDto) {
     return this.authService.linkGoogle(req.user!.id, dto.idToken);
+  }
+
+  /**
+   * Update profile (display name, avatar).
+   * PATCH /auth/profile
+   */
+  @Patch('profile')
+  async updateProfile(@Req() req: Request, @Body() dto: UpdateProfileDto) {
+    return this.authService.updateProfile(req.user!.id, dto);
   }
 }

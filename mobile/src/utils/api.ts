@@ -11,7 +11,7 @@ const RETRY_DELAY_MS = 1000;
 // ─── Types ────────────────────────────────────────────────────
 
 interface ApiOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   headers?: Record<string, string>;
   skipAuth?: boolean;
@@ -193,6 +193,10 @@ export const apiClient = {
 
   put<T = unknown>(path: string, body?: unknown, options?: Omit<ApiOptions, 'method' | 'body'>): Promise<ApiResponse<T>> {
     return request<T>(path, { ...options, method: 'PUT', body });
+  },
+
+  patch<T = unknown>(path: string, body?: unknown, options?: Omit<ApiOptions, 'method' | 'body'>): Promise<ApiResponse<T>> {
+    return request<T>(path, { ...options, method: 'PATCH', body });
   },
 
   delete<T = unknown>(path: string, options?: Omit<ApiOptions, 'method' | 'body'>): Promise<ApiResponse<T>> {

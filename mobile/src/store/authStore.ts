@@ -14,6 +14,7 @@ export interface UserProfile {
   displayName: string;
   email: string | null;
   avatarUrl: string | null;
+  avatarEmoji: string | null;
   role: 'guest' | 'user';
   isGuest: boolean;
   isVerified: boolean;
@@ -52,6 +53,7 @@ interface MeResponse {
   totalXP: number;
   level: number;
   debatesCount: number;
+  avatarEmoji: string | null;
   createdAt: string;
 }
 
@@ -61,6 +63,7 @@ function mapProfileFromMe(data: MeResponse): UserProfile {
     displayName: data.displayName,
     email: data.email,
     avatarUrl: null,
+    avatarEmoji: data.avatarEmoji ?? null,
     role: data.role,
     isGuest: data.role === 'guest',
     isVerified: data.isVerified,
