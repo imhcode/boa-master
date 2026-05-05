@@ -1,10 +1,15 @@
-#!/usr/bin/env node
+#!/usr/bin/env npx tsx
 /**
- * Seed first admin user.
- * Usage: node seed-admin.js --email=admin@boa.app --password=secret123 --name=Admin
- *
- * Or via yarn: yarn seed:admin --email=admin@boa.app --password=secret123
+ * Seed first admin user — standalone, no full NestJS bootstrap.
+ * Usage: npx tsx src/admin/seed-admin.ts --email=admin@boa.app --password=secret123 --name=Admin
  */
+
+import { DataSource } from 'typeorm';
+import * as bcrypt from 'bcrypt';
+import * as dotenv from 'dotenv';
+import * as path from 'path';
+
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const args = process.argv.slice(2);
 function getArg(name: string): string | undefined {
@@ -18,26 +23,55 @@ async function main() {
   const name = getArg('name') ?? 'Admin';
 
   if (!email || !password) {
-    console.error('Usage: node seed-admin.js --email=admin@boa.app --password=secret [--name=Admin]');
+    console.error('Usage: npx tsx src/admin/seed-admin.ts --email=admin@boa.app --password=secret [--name=Admin]');
     process.exit(1);
   }
 
-  // Dynamic import to load NestJS + TypeORM
-  const { NestFactory } = await import('@nestjs/core');
-  const { AppModule } = await import('../app.module');
-  const { AdminService } = await import('../admin/admin.service');
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    console.error('❌ DATABASE_URL not found in .env');
+    process.exit(1);
+  }
 
-  const app = await NestFactory.createApplicationContext(AppModule);
-  const adminService = app.get(AdminService);
+  const ds = new DataSource({
+    type: 'postgres',
+    url: databaseUrl,
+  });
+
+  await ds.initialize();
+  console.log('📦 Connected to database');
 
   try {
-    const result = await adminService.seedAdmin(email, password, name);
-    console.log(`✅ Admin seeded: ${result.email} (id: ${result.id})`);
-  } catch (err) {
-    console.error('❌ Failed to seed admin:', err);
+    // Check if admin already exists
+    const existing = await ds.query(`SELECT id, email FROM users WHERE role = 'admin' LIMIT 1`);
+    if (existing.length > 0) {
+      console.log(`⚠️  Admin already exists: ${existing[0].email} (${existing[0].id})`);
+      return;
+    }
+
+    const hash = await bcrypt.hash(password, 10);
+
+    const result = await ds.query(
+      `INSERT INTO users (email, password_hash, display_name, auth_provider, is_guest, is_verified, is_premium, role, xp, level, debates_completed, wins)
+       VALUES ($1, $2, $3, 'email', false, true, true, 'admin', 0, 1, 0, 0)
+       RETURNING id, email`,
+      [email, hash, name],
+    );
+
+    const admin = result[0];
+    console.log(`✅ Admin seeded: ${admin.email} (id: ${admin.id})`);
+
+    // Insert audit log
+    await ds.query(
+      `INSERT INTO audit_logs (admin_id, action, target_type, target_id, metadata)
+       VALUES ($1, 'admin.seed', 'user', $2, '{"source": "seed-cli"}')`,
+      [admin.id, admin.id],
+    );
+  } catch (err: any) {
+    console.error('❌ Failed to seed admin:', err.message ?? err);
     process.exit(1);
   } finally {
-    await app.close();
+    await ds.destroy();
   }
 }
 
