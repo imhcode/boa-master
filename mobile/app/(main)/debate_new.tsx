@@ -14,10 +14,11 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Platform } from 'react-native';
 
 import Stitch from '../../src/theme/stitch';
 import Spacing from '../../src/theme/spacing';
@@ -69,7 +70,18 @@ const DEBATE_MODES: DebateMode[] = [
   },
 ];
 
-// ── Pro tips ──────────────────────────────────────────────────
+// ── Glass blur fallback (web doesn't support BlurView) ──
+
+function GlassBlur({ style, children }: { style?: any; children?: ReactNode }) {
+  if (Platform.OS === 'web') {
+    return <View style={[style, { backgroundColor: Stitch.glass.bg }]}>{children}</View>;
+  }
+  return (
+    <BlurView intensity={10} tint="dark" style={style}>
+      {children}
+    </BlurView>
+  );
+}
 
 const PRO_TIPS = [
   '"Gunakan logika deduktif untuk mematahkan argumen musuh di level 10."',
@@ -230,7 +242,7 @@ export default function DebateNewScreen() {
                 onPress={() => router.push(mode.route as any)}
               >
                 {/* Glass background */}
-                <BlurView intensity={8} tint="dark" style={StyleSheet.absoluteFill} />
+                <GlassBlur style={StyleSheet.absoluteFill} />
                 <View style={s.modeCardInner}>
                   {/* Left accent bar */}
                   <View style={[s.modeAccentBar, { backgroundColor: accentColor }]} />
@@ -260,7 +272,7 @@ export default function DebateNewScreen() {
 
         {/* ── Pro Tip Canvas ── */}
         <View style={s.proTipCard}>
-          <BlurView intensity={12} tint="dark" style={StyleSheet.absoluteFill} />
+          <GlassBlur style={StyleSheet.absoluteFill} />
           <View style={s.proTipContent}>
             <Text style={s.proTipLabel}>PRO TIP</Text>
             <Text style={s.proTipText}>{PRO_TIPS[tipIndex]}</Text>
