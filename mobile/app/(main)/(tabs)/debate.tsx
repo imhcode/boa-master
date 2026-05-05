@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCallback, useEffect, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
@@ -20,7 +21,7 @@ import { getOrCreateDeviceId } from '../../../src/utils/deviceId';
 
 interface DebateMode {
   key: string;
-  emoji: string;
+  icon: keyof typeof Ionicons.glyphMap;
   title: string;
   subtitle: string;
   route: string;
@@ -31,7 +32,7 @@ interface DebateMode {
 const DEBATE_MODES: DebateMode[] = [
   {
     key: '1v1',
-    emoji: '⚔️',
+    icon: 'flash',
     title: '1v1 Debate',
     subtitle: 'Classic — you vs 1 AI opponent',
     route: '/(main)/idea-input',
@@ -39,7 +40,7 @@ const DEBATE_MODES: DebateMode[] = [
   },
   {
     key: 'ally',
-    emoji: '🤝',
+    icon: 'people',
     title: 'Ally Mode',
     subtitle: 'Pick 1 ally + fight 2-3 opponents',
     route: '/(main)/idea-input?mode=ally',
@@ -48,7 +49,7 @@ const DEBATE_MODES: DebateMode[] = [
   },
   {
     key: 'multi',
-    emoji: '🔥',
+    icon: 'flame',
     title: 'Free-for-All',
     subtitle: '2-4 agents, no allies — pure chaos',
     route: '/(main)/idea-input?mode=multi',
@@ -56,7 +57,7 @@ const DEBATE_MODES: DebateMode[] = [
   },
   {
     key: 'brainstorm',
-    emoji: '🧠',
+    icon: 'bulb',
     title: 'Brainstorm',
     subtitle: 'Collaborate with AI to refine ideas',
     route: '/(main)/brainstorm-input',
@@ -100,14 +101,6 @@ export default function DebateScreen() {
     }
   }, [quickMatching]);
 
-  const handleModePress = (mode: DebateMode) => {
-    if (mode.key === 'brainstorm') {
-      router.push(mode.route as any);
-    } else {
-      router.push(mode.route as any);
-    }
-  };
-
   return (
     <ScrollView style={styles.container} contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.xxl }]}>
       {/* Header */}
@@ -121,14 +114,17 @@ export default function DebateScreen() {
       {/* Stats Row */}
       <View style={styles.statsRow}>
         <View style={styles.statCard}>
+          <Ionicons name="chatbubbles" size={16} color={Colors.text.muted} />
           <Text style={styles.statValue}>{isLoadingStats ? '...' : totalDebates}</Text>
           <Text style={styles.statLabel}>Debates</Text>
         </View>
         <View style={styles.statCard}>
+          <Ionicons name="star" size={16} color={Colors.text.muted} />
           <Text style={styles.statValue}>{isLoadingStats ? '...' : xp}</Text>
           <Text style={styles.statLabel}>XP</Text>
         </View>
         <View style={styles.statCard}>
+          <Ionicons name="stats-chart" size={16} color={Colors.text.muted} />
           <Text style={styles.statValue}>{isLoadingStats ? '...' : `${Math.round(winRate)}%`}</Text>
           <Text style={styles.statLabel}>Win Rate</Text>
         </View>
@@ -137,6 +133,7 @@ export default function DebateScreen() {
       {/* Level Badge */}
       {!isLoadingStats && (
         <View style={styles.levelBadge}>
+          <Ionicons name="ribbon" size={14} color="#fff" style={{ marginRight: 4 }} />
           <Text style={styles.levelBadgeText}>Lv. {level}</Text>
         </View>
       )}
@@ -147,7 +144,12 @@ export default function DebateScreen() {
         onPress={handleQuickMatch}
         disabled={quickMatching}
       >
-        <Text style={styles.quickMatchEmoji}>{quickMatching ? '⏳' : '⚡'}</Text>
+        <Ionicons
+          name={quickMatching ? 'hourglass' : 'flash'}
+          size={28}
+          color={Colors.accent.primary}
+          style={styles.quickMatchIcon}
+        />
         <View style={styles.quickMatchTextGroup}>
           <Text style={styles.quickMatchTitle}>
             {quickMatching ? 'Matching...' : 'Quick Match'}
@@ -156,6 +158,7 @@ export default function DebateScreen() {
             {language === 'id' ? 'Langsung masuk arena' : 'Jump straight into the arena'}
           </Text>
         </View>
+        <Ionicons name="chevron-forward" size={20} color={Colors.text.muted} />
       </Pressable>
 
       {/* Mode Selection */}
@@ -168,10 +171,12 @@ export default function DebateScreen() {
           <Pressable
             key={mode.key}
             style={[styles.modeCard, { borderLeftColor: mode.color, borderLeftWidth: 3 }]}
-            onPress={() => handleModePress(mode)}
+            onPress={() => router.push(mode.route as any)}
           >
             <View style={styles.modeHeader}>
-              <Text style={styles.modeEmoji}>{mode.emoji}</Text>
+              <View style={[styles.modeIconWrap, { backgroundColor: mode.color + '20' }]}>
+                <Ionicons name={mode.icon} size={22} color={mode.color} />
+              </View>
               {mode.badge ? (
                 <View style={styles.modeBadge}>
                   <Text style={styles.modeBadgeText}>{mode.badge}</Text>
@@ -233,17 +238,20 @@ const styles = StyleSheet.create({
     fontSize: Typography.fontSize.xl,
     fontWeight: Typography.fontWeight.bold as '700',
     color: Colors.text.primary,
+    marginTop: Spacing.xs,
   },
   statLabel: {
     fontSize: Typography.fontSize.xs,
     color: Colors.text.muted,
-    marginTop: Spacing.xs,
+    marginTop: 2,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
 
   // Level
   levelBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
     alignSelf: 'flex-start',
     backgroundColor: Colors.accent.primary,
     borderRadius: 20,
@@ -268,8 +276,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.accent.primary,
   },
-  quickMatchEmoji: {
-    fontSize: 32,
+  quickMatchIcon: {
     marginRight: Spacing.md,
   },
   quickMatchTextGroup: {
@@ -314,8 +321,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: Spacing.sm,
   },
-  modeEmoji: {
-    fontSize: 28,
+  modeIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modeBadge: {
     backgroundColor: Colors.accent.tertiary,

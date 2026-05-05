@@ -11,8 +11,10 @@ import {
   ScrollView,
   RefreshControl,
   ActivityIndicator,
+  Pressable,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
@@ -44,18 +46,22 @@ interface LeaderboardResponse {
 
 // ── Config ─────────────────────────────────────────────────────
 
-const PERIOD_TABS: { key: LeaderboardPeriod; label: string }[] = [
-  { key: 'weekly', label: 'Weekly' },
-  { key: 'allTime', label: 'All Time' },
+const PERIOD_TABS: { key: LeaderboardPeriod; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: 'weekly', label: 'Weekly', icon: 'calendar-outline' },
+  { key: 'allTime', label: 'All Time', icon: 'infinite-outline' },
 ];
 
-const CATEGORY_TABS: { key: LeaderboardCategory; label: string }[] = [
-  { key: 'score', label: 'Score' },
-  { key: 'survive', label: 'Survive' },
-  { key: 'debates', label: 'Debates' },
+const CATEGORY_TABS: { key: LeaderboardCategory; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: 'score', label: 'Score', icon: 'star-outline' },
+  { key: 'survive', label: 'Survive', icon: 'shield-outline' },
+  { key: 'debates', label: 'Debates', icon: 'chatbubbles-outline' },
 ];
 
-const RANK_BADGES = ['🥇', '🥈', '🥉'];
+const RANK_ICONS: { name: keyof typeof Ionicons.glyphMap; color: string }[] = [
+  { name: 'trophy', color: '#FFD700' },   // gold
+  { name: 'medal', color: '#C0C0C0' },     // silver
+  { name: 'medal-outline', color: '#CD7F32' }, // bronze
+];
 
 // ── Component ──────────────────────────────────────────────────
 
@@ -98,20 +104,6 @@ export default function LeaderboardScreen() {
     fetchLeaderboard();
   }, [fetchLeaderboard]);
 
-  // ── Tab Handlers ────────────────────────────────────────────
-
-  const handlePeriodChange = (p: LeaderboardPeriod) => {
-    if (p !== period) {
-      setPeriod(p);
-    }
-  };
-
-  const handleCategoryChange = (c: LeaderboardCategory) => {
-    if (c !== category) {
-      setCategory(c);
-    }
-  };
-
   // ── Render ──────────────────────────────────────────────────
 
   return (
@@ -122,35 +114,51 @@ export default function LeaderboardScreen() {
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent.primary} />
       }
     >
-      <Text style={styles.title}>Leaderboard</Text>
+      {/* Header */}
+      <View style={styles.headerRow}>
+        <Ionicons name="trophy" size={24} color={Colors.warning} />
+        <Text style={styles.title}>Leaderboard</Text>
+      </View>
 
       {/* Period Tabs */}
       <View style={styles.tabRow}>
         {PERIOD_TABS.map((tab) => (
-          <View
+          <Pressable
             key={tab.key}
             style={[styles.tab, period === tab.key && styles.tabActive]}
-            onTouchEnd={() => handlePeriodChange(tab.key)}
+            onPress={() => setPeriod(tab.key)}
           >
+            <Ionicons
+              name={tab.icon}
+              size={14}
+              color={period === tab.key ? Colors.text.primary : Colors.text.muted}
+              style={{ marginRight: 4 }}
+            />
             <Text style={[styles.tabText, period !== tab.key && styles.tabTextInactive]}>
               {tab.label}
             </Text>
-          </View>
+          </Pressable>
         ))}
       </View>
 
       {/* Category Tabs */}
       <View style={styles.tabRow}>
         {CATEGORY_TABS.map((tab) => (
-          <View
+          <Pressable
             key={tab.key}
             style={[styles.tab, category === tab.key && styles.tabActive]}
-            onTouchEnd={() => handleCategoryChange(tab.key)}
+            onPress={() => setCategory(tab.key)}
           >
+            <Ionicons
+              name={tab.icon}
+              size={14}
+              color={category === tab.key ? Colors.text.primary : Colors.text.muted}
+              style={{ marginRight: 4 }}
+            />
             <Text style={[styles.tabText, category !== tab.key && styles.tabTextInactive]}>
               {tab.label}
             </Text>
-          </View>
+          </Pressable>
         ))}
       </View>
 
@@ -162,14 +170,16 @@ export default function LeaderboardScreen() {
         </View>
       ) : error ? (
         <View style={styles.centerContent}>
-          <Text style={styles.errorText}>⚠️ {error}</Text>
-          <Text style={styles.statusText} onPress={fetchLeaderboard}>
-            Tap to retry
-          </Text>
+          <Ionicons name="alert-circle-outline" size={40} color={Colors.error} />
+          <Text style={styles.errorText}>{error}</Text>
+          <Pressable onPress={fetchLeaderboard} style={styles.retryButton}>
+            <Ionicons name="refresh" size={16} color={Colors.accent.primary} style={{ marginRight: 4 }} />
+            <Text style={styles.retryText}>Retry</Text>
+          </Pressable>
         </View>
       ) : entries.length === 0 ? (
         <View style={styles.centerContent}>
-          <Text style={styles.emptyEmoji}>🏆</Text>
+          <Ionicons name="trophy-outline" size={48} color={Colors.text.muted} />
           <Text style={styles.emptyText}>No rankings yet</Text>
           <Text style={styles.emptySubtext}>
             Start debating to claim the top spot!
@@ -178,18 +188,38 @@ export default function LeaderboardScreen() {
       ) : (
         entries.map((entry) => (
           <View key={entry.rank} style={styles.entryRow}>
-            <Text style={styles.rankBadge}>
-              {entry.rank <= 3 ? RANK_BADGES[entry.rank - 1] : `#${entry.rank}`}
-            </Text>
+            {/* Rank */}
+            {entry.rank <= 3 ? (
+              <View style={styles.rankIconWrap}>
+                <Ionicons name={RANK_ICONS[entry.rank - 1].name} size={22} color={RANK_ICONS[entry.rank - 1].color} />
+              </View>
+            ) : (
+              <View style={styles.rankIconWrap}>
+                <Text style={styles.rankText}>#{entry.rank}</Text>
+              </View>
+            )}
+            {/* Info */}
             <View style={styles.entryInfo}>
               <View style={styles.nameRow}>
                 <Text style={styles.entryName}>{entry.displayName}</Text>
-                <Text style={styles.levelBadge}>Lv.{entry.level}</Text>
+                <View style={styles.levelPill}>
+                  <Ionicons name="ribbon" size={10} color={Colors.accent.secondary} style={{ marginRight: 2 }} />
+                  <Text style={styles.levelText}>Lv.{entry.level}</Text>
+                </View>
               </View>
               <View style={styles.statsRow}>
-                <Text style={styles.entryStat}>Score: {entry.totalScore}</Text>
-                <Text style={styles.entryStat}>Avg: {entry.avgScore}</Text>
-                <Text style={styles.entryStat}>Debates: {entry.debatesCompleted}</Text>
+                <View style={styles.statItem}>
+                  <Ionicons name="star" size={10} color={Colors.text.muted} />
+                  <Text style={styles.entryStat}>{entry.totalScore}</Text>
+                </View>
+                <View style={styles.statItem}>
+                  <Ionicons name="shield" size={10} color={Colors.text.muted} />
+                  <Text style={styles.entryStat}>{entry.avgScore}</Text>
+                </View>
+                <View style={styles.statItem}>
+                  <Ionicons name="chatbubbles" size={10} color={Colors.text.muted} />
+                  <Text style={styles.entryStat}>{entry.debatesCompleted}</Text>
+                </View>
               </View>
             </View>
           </View>
@@ -210,11 +240,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.xl,
   },
+
+  // Header
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginBottom: Spacing.lg,
+  },
   title: {
     fontSize: Typography.fontSize.title,
     fontWeight: Typography.fontWeight.bold as '700',
     color: Colors.text.primary,
-    marginBottom: Spacing.lg,
   },
 
   // Tabs
@@ -225,10 +262,12 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
+    flexDirection: 'row',
     backgroundColor: Colors.surface.default,
     paddingVertical: Spacing.sm,
     borderRadius: 8,
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: Colors.border,
   },
@@ -260,15 +299,29 @@ const styles = StyleSheet.create({
     fontSize: Typography.fontSize.md,
     color: Colors.error,
     textAlign: 'center',
+    marginTop: Spacing.sm,
   },
-  emptyEmoji: {
-    fontSize: 48,
-    marginBottom: Spacing.md,
+  retryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: 8,
+    backgroundColor: Colors.surface.default,
+    borderWidth: 1,
+    borderColor: Colors.accent.primary,
+  },
+  retryText: {
+    fontSize: Typography.fontSize.sm,
+    color: Colors.accent.primary,
+    fontWeight: '600',
   },
   emptyText: {
     fontSize: Typography.fontSize.lg,
     fontWeight: Typography.fontWeight.semibold as '600',
     color: Colors.text.primary,
+    marginTop: Spacing.md,
     marginBottom: Spacing.xs,
   },
   emptySubtext: {
@@ -288,11 +341,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  rankBadge: {
-    fontSize: 24,
-    marginRight: Spacing.md,
+  rankIconWrap: {
     width: 40,
-    textAlign: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+  },
+  rankText: {
+    fontSize: Typography.fontSize.md,
+    fontWeight: Typography.fontWeight.bold as '700',
+    color: Colors.text.muted,
   },
   entryInfo: {
     flex: 1,
@@ -308,19 +366,28 @@ const styles = StyleSheet.create({
     fontWeight: Typography.fontWeight.semibold as '600',
     color: Colors.text.primary,
   },
-  levelBadge: {
-    fontSize: Typography.fontSize.xs,
-    color: Colors.accent.secondary,
-    fontWeight: Typography.fontWeight.bold as '700',
+  levelPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: Colors.surface.elevated,
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 4,
     overflow: 'hidden',
   },
+  levelText: {
+    fontSize: Typography.fontSize.xs,
+    color: Colors.accent.secondary,
+    fontWeight: Typography.fontWeight.bold as '700',
+  },
   statsRow: {
     flexDirection: 'row',
     gap: Spacing.md,
+  },
+  statItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
   },
   entryStat: {
     fontSize: Typography.fontSize.xs,

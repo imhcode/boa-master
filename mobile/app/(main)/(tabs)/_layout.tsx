@@ -40,7 +40,7 @@ export default function TabLayout() {
           title: 'Debate',
           tabBarIcon: ({ focused, color, size }) => (
             <Ionicons
-              name={focused ? 'chatbubbles' : 'chatbubbles-outline'}
+              name={focused ? 'flash' : 'flash-outline'}
               size={size}
               color={color}
             />
