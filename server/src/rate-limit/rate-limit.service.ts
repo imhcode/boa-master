@@ -31,18 +31,21 @@ const DEBATE_LIMITS: Record<UserRole, number> = {
   guest: 3,
   user: 5,
   premium: Infinity,
+  admin: Infinity,
 };
 
 const BRAINSTORM_LIMITS: Record<UserRole, number> = {
   guest: 2,
   user: 3,
   premium: Infinity,
+  admin: Infinity,
 };
 
 const MESSAGE_LIMITS: Record<UserRole, number> = {
   guest: 100,
   user: 100,
   premium: Infinity,
+  admin: Infinity,
 };
 
 // ─── Service ────────────────────────────────────────────────────────
@@ -56,6 +59,10 @@ export class RateLimitService {
   // ── Debate Limits ─────────────────────────────────────────────────
 
   checkDebateLimit(userId: string, role: UserRole): DebateLimitResult {
+    // Admin bypasses all rate limits
+    if (role === 'admin') {
+      return { allowed: true, remaining: Infinity, resetAt: this.getDailyKey(userId).resetAt };
+    }
     const max = DEBATE_LIMITS[role];
     const { key, resetAt } = this.getDailyKey(userId);
 
@@ -78,6 +85,10 @@ export class RateLimitService {
   // ── Brainstorm Limits ──────────────────────────────────────────────
 
   checkBrainstormLimit(userId: string, role: UserRole): DebateLimitResult {
+    // Admin bypasses all rate limits
+    if (role === 'admin') {
+      return { allowed: true, remaining: Infinity, resetAt: this.getDailyKey(userId).resetAt };
+    }
     const max = BRAINSTORM_LIMITS[role];
     const { key, resetAt } = this.getDailyKey(userId);
 
@@ -100,6 +111,10 @@ export class RateLimitService {
   // ── Message Limits ────────────────────────────────────────────────
 
   checkMessageLimit(userId: string, role: UserRole): MessageLimitResult {
+    // Admin bypasses all rate limits
+    if (role === 'admin') {
+      return { allowed: true, remaining: Infinity };
+    }
     const max = MESSAGE_LIMITS[role];
     const used = this.messageCounters.get(userId) ?? 0;
     const remaining = Math.max(0, max - used);

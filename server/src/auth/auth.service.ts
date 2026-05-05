@@ -14,7 +14,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { User, AuthProvider } from '../entities';
 import { EmailService } from '../email/email.service';
 
-export type UserRole = 'guest' | 'user' | 'premium';
+export type UserRole = 'guest' | 'user' | 'premium' | 'admin';
 
 export type TokenPayload = {
   sub: string;
@@ -31,6 +31,7 @@ export type VerifiedToken = {
 };
 
 function getRole(user: User): UserRole {
+  if (user.role === 'admin') return 'admin';
   if (user.is_premium) return 'premium';
   if (user.is_guest) return 'guest';
   return 'user';

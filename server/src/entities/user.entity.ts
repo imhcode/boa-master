@@ -8,6 +8,8 @@ import {
 
 export type AuthProvider = 'guest' | 'email' | 'google';
 
+export type UserRole = 'guest' | 'user' | 'premium' | 'admin';
+
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
@@ -45,6 +47,13 @@ export class User {
 
   @Column({ type: 'boolean', default: false })
   is_premium: boolean;
+
+  @Column({
+    type: 'enum',
+    enum: ['guest', 'user', 'premium', 'admin'],
+    default: 'guest',
+  })
+  role: UserRole;
 
   @Column({ type: 'int', default: 0 })
   xp: number;
