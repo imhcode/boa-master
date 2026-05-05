@@ -12,6 +12,8 @@ import { ConfigService } from './config.service';
 import { AuditLog } from './audit-log.entity';
 import { SystemConfig } from './system-config.entity';
 import { Report } from './report.entity';
+import { Notification } from './notification.entity';
+import { NotificationService } from './notification.service';
 import { User } from '../entities/user.entity';
 import { Debate } from '../entities/debate.entity';
 import { Score } from '../entities/score.entity';
@@ -20,7 +22,7 @@ import { Turn } from '../entities/turn.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AuditLog, SystemConfig, Report, User, Debate, Score, Agent, Turn]),
+    TypeOrmModule.forFeature([AuditLog, SystemConfig, Report, Notification, User, Debate, Score, Agent, Turn]),
     JwtModule.registerAsync({
       useFactory: () => ({
         secret: process.env.JWT_SECRET || 'dev-secret-change-in-production',
@@ -29,7 +31,7 @@ import { Turn } from '../entities/turn.entity';
     }),
   ],
   controllers: [AdminController],
-  providers: [AdminService, AdminGuard, AuditLogService, StatsService, UserService, DebateAdminService, ConfigService],
-  exports: [AdminService, AuditLogService, AdminGuard, StatsService, UserService, DebateAdminService, ConfigService],
+  providers: [AdminService, AdminGuard, AuditLogService, StatsService, UserService, DebateAdminService, ConfigService, NotificationService],
+  exports: [AdminService, AuditLogService, AdminGuard, StatsService, UserService, DebateAdminService, ConfigService, NotificationService],
 })
 export class AdminModule {}

@@ -21,6 +21,7 @@ import { StatsService } from './stats.service';
 import { UserService } from './user.service';
 import { DebateAdminService } from './debate-admin.service';
 import { ConfigService } from './config.service';
+import { NotificationService } from './notification.service';
 import type { AuditAction, AuditTargetType } from './audit-log.entity';
 import type { ReportReason, ReportStatus } from './report.entity';
 
@@ -62,6 +63,7 @@ export class AdminController {
     private readonly userService: UserService,
     private readonly debateAdminService: DebateAdminService,
     private readonly configService: ConfigService,
+    private readonly notificationService: NotificationService,
   ) {}
 
   // ── Auth ──
@@ -371,6 +373,51 @@ export class AdminController {
     @Req() req: any,
   ) {
     return this.configService.reviewReport(req.user.id, id, dto.status, dto.adminNotes);
+  }
+
+  // ── Notifications ──
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('notifications')
+  async getNotifications(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('type') type?: string,
+    @Query('priority') priority?: string,
+    @Query('read') read?: string,
+  ) {
+    return this.notificationService.findFiltered({
+      page: page ? parseInt(page, 10) : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
+      type: type as any,
+      priority: priority as any,
+      read: read !== undefined ? read === 'true' : undefined,
+    });
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('notifications/unread-count')
+  async getUnreadCount(@Req() req: any) {
+    const count = await this.notificationService.getUnreadCount(req.user?.id);
+    return { count };
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Patch('notifications/:id/read')
+  async markNotificationRead(@Param('id') id: string) {
+    const ok = await this.notificationService.markRead(id);
+    return { id, read: ok };
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Post('notifications/mark-all-read')
+  async markAllNotificationsRead(@Req() req: any) {
+    const count = await this.notificationService.markAllRead(req.user?.id);
+    return { markedRead: count };
   }
 
   // ── Audit Logs ──
