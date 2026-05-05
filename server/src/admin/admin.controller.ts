@@ -20,7 +20,9 @@ import { AuditLogService } from './audit-log.service';
 import { StatsService } from './stats.service';
 import { UserService } from './user.service';
 import { DebateAdminService } from './debate-admin.service';
+import { ConfigService } from './config.service';
 import type { AuditAction, AuditTargetType } from './audit-log.entity';
+import type { ReportReason, ReportStatus } from './report.entity';
 
 class AdminLoginDto {
   email!: string;
@@ -35,6 +37,22 @@ class RoleDto {
   role!: string;
 }
 
+class ConfigDto {
+  key!: string;
+  value!: Record<string, unknown>;
+  description?: string;
+}
+
+class FeatureFlagDto {
+  key!: string;
+  enabled!: boolean;
+}
+
+class ReportReviewDto {
+  status!: ReportStatus;
+  adminNotes?: string;
+}
+
 @Controller('admin')
 export class AdminController {
   constructor(
@@ -43,6 +61,7 @@ export class AdminController {
     private readonly statsService: StatsService,
     private readonly userService: UserService,
     private readonly debateAdminService: DebateAdminService,
+    private readonly configService: ConfigService,
   ) {}
 
   // ── Auth ──
@@ -267,6 +286,91 @@ export class AdminController {
   @Get('brainstorms/:id/export')
   async exportBrainstorm(@Param('id') id: string) {
     return this.debateAdminService.exportDebate(id);
+  }
+
+  // ── System Config ──
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('config')
+  async getAllConfig() {
+    return this.configService.getAllConfig();
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('config/:key')
+  async getConfig(@Param('key') key: string) {
+    return this.configService.getConfig(key);
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Post('config')
+  async setConfig(@Body() dto: ConfigDto, @Req() req: any) {
+    return this.configService.setConfig(req.user.id, dto.key, dto.value, dto.description);
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Delete('config/:key')
+  async deleteConfig(@Param('key') key: string, @Req() req: any) {
+    return this.configService.deleteConfig(req.user.id, key);
+  }
+
+  // ── Feature Flags ──
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('features')
+  async getFeatureFlags() {
+    return this.configService.getFeatureFlags();
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Patch('features')
+  async setFeatureFlag(@Body() dto: FeatureFlagDto, @Req() req: any) {
+    return this.configService.setFeatureFlag(req.user.id, dto.key, dto.enabled);
+  }
+
+  // ── Rate Limit Config ──
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('rate-limits')
+  async getRateLimitConfig() {
+    return this.configService.getRateLimitConfig();
+  }
+
+  // ── Reports / Moderation ──
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('reports')
+  async listReports(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('status') status?: ReportStatus,
+    @Query('reason') reason?: ReportReason,
+  ) {
+    return this.configService.listReports({
+      page: page ? parseInt(page, 10) : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
+      status,
+      reason,
+    });
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Patch('reports/:id')
+  async reviewReport(
+    @Param('id') id: string,
+    @Body() dto: ReportReviewDto,
+    @Req() req: any,
+  ) {
+    return this.configService.reviewReport(req.user.id, id, dto.status, dto.adminNotes);
   }
 
   // ── Audit Logs ──

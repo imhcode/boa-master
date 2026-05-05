@@ -8,7 +8,10 @@ import { AuditLogService } from './audit-log.service';
 import { StatsService } from './stats.service';
 import { UserService } from './user.service';
 import { DebateAdminService } from './debate-admin.service';
+import { ConfigService } from './config.service';
 import { AuditLog } from './audit-log.entity';
+import { SystemConfig } from './system-config.entity';
+import { Report } from './report.entity';
 import { User } from '../entities/user.entity';
 import { Debate } from '../entities/debate.entity';
 import { Score } from '../entities/score.entity';
@@ -17,11 +20,11 @@ import { Turn } from '../entities/turn.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AuditLog, User, Debate, Score, Agent, Turn]),
+    TypeOrmModule.forFeature([AuditLog, SystemConfig, Report, User, Debate, Score, Agent, Turn]),
     JwtModule.register({}), // uses global secret from auth module
   ],
   controllers: [AdminController],
-  providers: [AdminService, AdminGuard, AuditLogService, StatsService, UserService, DebateAdminService],
-  exports: [AdminService, AuditLogService, AdminGuard, StatsService, UserService, DebateAdminService],
+  providers: [AdminService, AdminGuard, AuditLogService, StatsService, UserService, DebateAdminService, ConfigService],
+  exports: [AdminService, AuditLogService, AdminGuard, StatsService, UserService, DebateAdminService, ConfigService],
 })
 export class AdminModule {}
