@@ -36,10 +36,13 @@ interface ActiveBrainstorm {
 
 export class StartBrainstormBody {
   idea!: string;
-  agents!: string[];
+  agents?: string[];
   focus?: string;
   language?: 'id' | 'en';
 }
+
+// Default brainstorm trio: Builder + Challenger + Innovator
+const DEFAULT_BRAINSTORM_AGENTS = ['the-architect', 'the-skeptic', 'the-visionary'];
 
 export class BrainstormActionBody {
   type!: 'continue' | 'reply' | 'revise' | 'end';
@@ -71,10 +74,11 @@ export class BrainstormService {
     if (!body.idea?.trim()) {
       throw new BadRequestException('Idea is required');
     }
-    if (!body.agents?.length) {
-      throw new BadRequestException('At least one agent is required');
-    }
-    if (body.agents.length > 5) {
+
+    // Use provided agents or default trio
+    const agents = body.agents?.length ? body.agents : DEFAULT_BRAINSTORM_AGENTS;
+
+    if (agents.length > 5) {
       throw new BadRequestException('Maximum 5 agents per brainstorm');
     }
 
@@ -87,7 +91,7 @@ export class BrainstormService {
 
     const dto: StartBrainstormDto = {
       idea: idea,
-      agents: body.agents,
+      agents: agents,
       focus: body.focus?.trim(),
       language: body.language ?? 'id',
     };

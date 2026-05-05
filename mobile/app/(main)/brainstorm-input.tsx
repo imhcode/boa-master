@@ -1,6 +1,7 @@
 // ============================================================
 // BY ONE AYO — Brainstorm Input Screen
-// Combined screen: enter idea/topic + select agents + start
+// Enter idea + focus, then jump straight into brainstorm arena
+// Default agents: The Architect, The Skeptic, The Visionary
 // ============================================================
 
 import { router } from 'expo-router';
@@ -18,19 +19,17 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 import Colors from '../../src/theme/colors';
 import Spacing from '../../src/theme/spacing';
 import Typography from '../../src/theme/typography';
-import { PERSONAS, type PersonaConfig } from '../../src/data/personas';
-import PersonaCard from '../../src/components/PersonaCard';
 import { apiClient } from '../../src/utils/api';
 import { useUIStore } from '../../src/store/uiStore';
 
 // --- Constants ---
 
 const MAX_IDEA_LENGTH = 500;
-const MAX_AGENTS = 4;
 
 const SUGGESTIONS = [
   '💡 App idea',
@@ -40,32 +39,11 @@ const SUGGESTIONS = [
   '🌍 Social issue',
 ];
 
-// --- Filter ---
-
-type FilterTab = 'all' | 'builder' | 'challenger' | 'innovator' | 'facilitator';
-
-const FILTER_TABS: { key: FilterTab; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'builder', label: 'Builder' },
-  { key: 'challenger', label: 'Challenger' },
-  { key: 'innovator', label: 'Innovator' },
-  { key: 'facilitator', label: 'Facilitator' },
+const DEFAULT_AGENTS = [
+  { key: 'the-architect', name: 'The Architect', role: 'Builder' },
+  { key: 'the-skeptic', name: 'The Skeptic', role: 'Challenger' },
+  { key: 'the-visionary', name: 'The Visionary', role: 'Innovator' },
 ];
-
-function matchesFilter(persona: PersonaConfig, tab: FilterTab): boolean {
-  if (tab === 'all') return true;
-  // Use BRAINSTORM_PERSONA_ROLE_MAP heuristic: each persona has a brainstorm role
-  const roleMap: Record<string, FilterTab> = {
-    'ceo': 'facilitator', 'product-manager': 'builder', 'pm': 'builder',
-    'marketer': 'builder', 'skeptic': 'challenger', 'investor': 'challenger',
-    'cynic': 'challenger', 'realist': 'challenger', 'developer': 'innovator',
-    'hacker': 'innovator', 'ai-researcher': 'innovator', 'optimist': 'builder',
-    'guru': 'facilitator', 'aktivis': 'builder', 'presiden': 'facilitator',
-    'petani': 'builder', 'future-you': 'innovator', 'harsh-critic': 'challenger',
-    'supportive-friend': 'builder',
-  };
-  return roleMap[persona.key] === tab;
-}
 
 // --- Main Screen ---
 
@@ -74,32 +52,16 @@ export default function BrainstormInputScreen() {
   const insets = useSafeAreaInsets();
   const [idea, setIdea] = useState('');
   const [focus, setFocus] = useState('');
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [isFocused, setIsFocused] = useState(false);
   const [focusFocused, setFocusFocused] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
 
   const isValid = idea.trim().length > 0;
   const charCount = idea.length;
-  const isAtLimit = selected.size >= MAX_AGENTS;
-
-  const togglePersona = useCallback((key: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) {
-        next.delete(key);
-      } else if (next.size < MAX_AGENTS) {
-        next.add(key);
-      }
-      return next;
-    });
-  }, []);
 
   const handleStart = useCallback(async () => {
-    if (!isValid || selected.size === 0 || starting) return;
+    if (!isValid || starting) return;
 
     setStarting(true);
     setStartError('');
@@ -112,7 +74,7 @@ export default function BrainstormInputScreen() {
         status: string;
       }>('/brainstorm/start', {
         idea: idea.trim(),
-        agents: Array.from(selected),
+        // No agents → server uses default trio
         focus: focus.trim() || undefined,
         language: language ?? 'en',
       });
@@ -124,20 +86,7 @@ export default function BrainstormInputScreen() {
     } finally {
       setStarting(false);
     }
-  }, [isValid, selected, starting, idea, focus, language]);
-
-  const filteredPersonas = PERSONAS.filter((p) => {
-    if (!matchesFilter(p, activeTab)) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.title.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  }, [isValid, starting, idea, focus, language]);
 
   return (
     <KeyboardAvoidingView
@@ -156,15 +105,23 @@ export default function BrainstormInputScreen() {
           <Pressable onPress={() => router.back()} hitSlop={12}>
             <Text style={styles.backText}>← Back</Text>
           </Pressable>
-          <Text style={styles.headerTitle}>Brainstorm</Text>
+          <View style={styles.headerRow}>
+            <Ionicons name="bulb" size={28} color={Colors.accent.secondary} />
+            <Text style={styles.headerTitle}>Brainstorm</Text>
+          </View>
           <Text style={styles.headerSubtitle}>
-            Collaborate with AI to explore and refine your idea
+            {language === 'id'
+              ? 'Kolaborasi dengan AI untuk eksplorasi dan refinasi ide'
+              : 'Collaborate with AI to explore and refine your idea'}
           </Text>
         </View>
 
         {/* Idea Input */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>💬 Your Idea</Text>
+          <Text style={styles.sectionTitle}>
+            <Ionicons name="create-outline" size={16} color={Colors.text.muted} />{' '}
+            {language === 'id' ? 'Ide Kamu' : 'Your Idea'}
+          </Text>
           <View
             style={[
               styles.inputContainer,
@@ -179,7 +136,11 @@ export default function BrainstormInputScreen() {
               }}
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
-              placeholder="e.g. I want to build an app that helps farmers sell produce directly to consumers..."
+              placeholder={
+                language === 'id'
+                  ? 'Contoh: Aku mau bikin app yang bantu petani jual hasil panen langsung ke konsumen...'
+                  : 'e.g. I want to build an app that helps farmers sell produce directly to consumers...'
+              }
               placeholderTextColor={Colors.text.muted}
               multiline
               autoFocus
@@ -203,13 +164,18 @@ export default function BrainstormInputScreen() {
               focusFocused && styles.inputContainerFocused,
             ]}
           >
+            <Ionicons name="locate-outline" size={16} color={Colors.text.muted} style={{ marginTop: 2 }} />
             <TextInput
               style={styles.focusInput}
               value={focus}
               onChangeText={setFocus}
               onFocus={() => setFocusFocused(true)}
               onBlur={() => setFocusFocused(false)}
-              placeholder="Focus area (optional) — e.g. business model, UX, technical..."
+              placeholder={
+                language === 'id'
+                  ? 'Fokus area (opsional) — misal: bisnis model, UX, teknis...'
+                  : 'Focus area (optional) — e.g. business model, UX, technical...'
+              }
               placeholderTextColor={Colors.text.muted}
               maxLength={200}
             />
@@ -219,76 +185,50 @@ export default function BrainstormInputScreen() {
         {/* Suggestion Chips */}
         <View style={styles.suggestionsRow}>
           {SUGGESTIONS.map((s) => (
-            <Pressable key={s} style={styles.chip}>
+            <Pressable
+              key={s}
+              style={styles.chip}
+              onPress={() => setIdea(s.replace(/^[^\s]+\s/, ''))}
+            >
               <Text style={styles.chipText}>{s}</Text>
             </Pressable>
           ))}
         </View>
 
-        {/* Agent Selection */}
+        {/* Default Agents Preview */}
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>👥 Collaborators</Text>
-            <Text style={styles.sectionCount}>
-              {selected.size}/{MAX_AGENTS} selected
-            </Text>
-          </View>
-
-          {/* Filter tabs */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.tabsRow}
-          >
-            {FILTER_TABS.map((tab) => (
-              <Pressable
-                key={tab.key}
-                style={[styles.tab, activeTab === tab.key && styles.tabActive]}
-                onPress={() => setActiveTab(tab.key)}
-              >
-                <Text
-                  style={[
-                    styles.tabText,
-                    activeTab === tab.key && styles.tabTextActive,
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-
-          {/* Search */}
-          <View style={styles.searchContainer}>
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search personas..."
-              placeholderTextColor={Colors.text.muted}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              autoCorrect={false}
-              returnKeyType="search"
-            />
-          </View>
-
-          {/* Persona Grid */}
-          <View style={styles.personaGrid}>
-            {filteredPersonas.map((persona) => (
-              <View key={persona.key} style={styles.personaCardWrapper}>
-                <PersonaCard
-                  persona={persona}
-                  selected={selected.has(persona.key)}
-                  disabled={!selected.has(persona.key) && isAtLimit}
-                  onPress={() => togglePersona(persona.key)}
+          <Text style={styles.sectionTitle}>
+            <Ionicons name="people" size={16} color={Colors.text.muted} />{' '}
+            {language === 'id' ? 'Tim AI Kamu' : 'Your AI Team'}
+          </Text>
+          <View style={styles.agentsRow}>
+            {DEFAULT_AGENTS.map((agent) => (
+              <View key={agent.key} style={styles.agentChip}>
+                <Ionicons
+                  name={agent.role === 'Builder' ? 'construct-outline' : agent.role === 'Challenger' ? 'alert-circle-outline' : 'rocket-outline'}
+                  size={14}
+                  color={Colors.accent.primary}
                 />
+                <View style={styles.agentInfo}>
+                  <Text style={styles.agentName}>{agent.name}</Text>
+                  <Text style={styles.agentRole}>{agent.role}</Text>
+                </View>
               </View>
             ))}
           </View>
+          <Text style={styles.agentsNote}>
+            {language === 'id'
+              ? 'Tim otomatis — Architect membangun, Skeptic menantang, Visionary berinovasi'
+              : 'Auto-assigned — Architect builds, Skeptic challenges, Visionary innovates'}
+          </Text>
         </View>
 
         {/* Error */}
         {startError ? (
-          <Text style={styles.errorText}>{startError}</Text>
+          <View style={styles.errorBox}>
+            <Ionicons name="alert-circle-outline" size={16} color={Colors.error} />
+            <Text style={styles.errorText}>{startError}</Text>
+          </View>
         ) : null}
 
         {/* Bottom spacing for button */}
@@ -298,14 +238,19 @@ export default function BrainstormInputScreen() {
       {/* Fixed Bottom Button */}
       <View style={[styles.bottomBar, { bottom: insets.bottom, paddingBottom: insets.bottom + Spacing.sm }]}>
         <Pressable
-          style={[styles.startButton, (!isValid || selected.size === 0 || starting) && styles.startButtonDisabled]}
+          style={[styles.startButton, (!isValid || starting) && styles.startButtonDisabled]}
           onPress={handleStart}
-          disabled={!isValid || selected.size === 0 || starting}
+          disabled={!isValid || starting}
         >
           {starting ? (
             <ActivityIndicator color={Colors.text.inverse} />
           ) : (
-            <Text style={styles.startButtonText}>Start Brainstorm →</Text>
+            <>
+              <Ionicons name="bulb-outline" size={20} color="#fff" style={{ marginRight: 8 }} />
+              <Text style={styles.startButtonText}>
+                {language === 'id' ? 'Mulai Brainstorm' : 'Start Brainstorm'}
+              </Text>
+            </>
           )}
         </Pressable>
       </View>
@@ -338,6 +283,12 @@ const styles = StyleSheet.create({
     color: Colors.text.secondary,
     marginBottom: Spacing.md,
   },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
   headerTitle: {
     fontSize: Typography.fontSize.title,
     fontWeight: Typography.fontWeight.bold as '700',
@@ -347,7 +298,6 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: Typography.fontSize.sm,
     color: Colors.text.muted,
-    marginTop: Spacing.xs,
     lineHeight: Typography.lineHeight.lg,
   },
 
@@ -355,22 +305,11 @@ const styles = StyleSheet.create({
   section: {
     marginBottom: Spacing.xl,
   },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Spacing.md,
-  },
   sectionTitle: {
     fontSize: Typography.fontSize.lg,
     fontWeight: Typography.fontWeight.bold as '700',
     color: Colors.text.primary,
     marginBottom: Spacing.md,
-  },
-  sectionCount: {
-    fontSize: Typography.fontSize.sm,
-    color: Colors.accent.primary,
-    fontWeight: Typography.fontWeight.semibold as '600',
   },
 
   // Input
@@ -403,6 +342,8 @@ const styles = StyleSheet.create({
 
   // Focus input
   focusContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     borderWidth: 1,
     borderColor: Colors.text.muted,
     borderRadius: 8,
@@ -410,8 +351,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     backgroundColor: Colors.background.secondary,
     marginTop: Spacing.sm,
+    gap: Spacing.sm,
   },
   focusInput: {
+    flex: 1,
     fontSize: Typography.fontSize.sm,
     color: Colors.text.primary,
   },
@@ -434,58 +377,55 @@ const styles = StyleSheet.create({
     color: Colors.text.secondary,
   },
 
-  // Filter tabs
-  tabsRow: {
+  // Default Agents
+  agentsRow: {
+    flexDirection: 'row',
     gap: Spacing.sm,
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
   },
-  tab: {
-    backgroundColor: Colors.background.tertiary,
-    borderRadius: 20,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+  agentChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    backgroundColor: Colors.surface.default,
+    borderRadius: 10,
+    padding: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
-  tabActive: {
-    backgroundColor: Colors.accent.primary,
+  agentInfo: {
+    flex: 1,
   },
-  tabText: {
+  agentName: {
     fontSize: Typography.fontSize.xs,
-    color: Colors.text.secondary,
-  },
-  tabTextActive: {
-    color: Colors.text.inverse,
     fontWeight: Typography.fontWeight.semibold as '600',
-  },
-
-  // Search
-  searchContainer: {
-    marginBottom: Spacing.md,
-  },
-  searchInput: {
-    backgroundColor: Colors.background.secondary,
-    borderRadius: 8,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    fontSize: Typography.fontSize.sm,
     color: Colors.text.primary,
   },
-
-  // Persona Grid
-  personaGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
+  agentRole: {
+    fontSize: 10,
+    color: Colors.text.muted,
   },
-  personaCardWrapper: {
-    width: '48%',
+  agentsNote: {
+    fontSize: Typography.fontSize.xs,
+    color: Colors.text.muted,
+    fontStyle: 'italic',
   },
 
   // Error
-  errorText: {
-    color: Colors.accent.tertiary,
-    fontSize: Typography.fontSize.sm,
-    textAlign: 'center',
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    backgroundColor: Colors.error + '15',
+    borderRadius: 8,
+    padding: Spacing.sm,
     marginBottom: Spacing.md,
+  },
+  errorText: {
+    flex: 1,
+    color: Colors.error,
+    fontSize: Typography.fontSize.sm,
   },
 
   // Bottom
@@ -498,23 +438,25 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
+    paddingTop: Spacing.md,
     backgroundColor: Colors.background.primary,
     borderTopWidth: 1,
-    borderTopColor: Colors.background.tertiary,
+    borderTopColor: Colors.border,
   },
   startButton: {
-    backgroundColor: Colors.accent.primary,
+    backgroundColor: Colors.accent.secondary,
     borderRadius: 12,
     paddingVertical: Spacing.md,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   startButtonDisabled: {
-    opacity: 0.5,
+    opacity: 0.4,
   },
   startButtonText: {
     fontSize: Typography.fontSize.lg,
-    fontWeight: Typography.fontWeight.bold as '700',
+    fontWeight: Typography.fontWeight.semibold as '600',
     color: Colors.text.inverse,
   },
 });
