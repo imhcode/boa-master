@@ -11,11 +11,15 @@ import Typography from '../theme/typography';
 import type { PersonaConfig } from '../data/personas';
 import DifficultyBadge from './DifficultyBadge';
 
+type AgentRole = 'ally' | 'opponent';
+
 type PersonaCardProps = {
   persona: PersonaConfig;
   selected: boolean;
+  role?: AgentRole | null;
   disabled?: boolean;
   onPress: () => void;
+  onLongPress?: () => void;
 };
 
 function getInitials(name: string): string {
@@ -31,21 +35,33 @@ function getInitials(name: string): string {
 export default function PersonaCard({
   persona,
   selected,
+  role,
   disabled,
   onPress,
+  onLongPress,
 }: PersonaCardProps) {
-  const borderColor = selected ? Colors.accent.primary : Colors.border;
+  // Role-based colors: ally = green, opponent = red, none = purple
+  const roleColor = role === 'ally'
+    ? Colors.alignment.ally
+    : role === 'opponent'
+      ? Colors.alignment.opponent
+      : Colors.accent.primary;
+
+  const borderColor = selected ? roleColor : Colors.border;
   const bgColor = selected
     ? Colors.surface.elevated
     : Colors.surface.default;
+
+  const roleLabel = role === 'ally' ? '🤝 ALLY' : role === 'opponent' ? '⚔️ FOE' : null;
 
   return (
     <Pressable
       style={[styles.card, { borderColor, backgroundColor: bgColor }]}
       onPress={onPress}
+      onLongPress={onLongPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={`${persona.name}, ${persona.difficulty}`}
+      accessibilityLabel={`${persona.name}, ${persona.difficulty}${role ? `, ${role}` : ''}`}
       accessibilityState={{ selected }}
     >
       {/* Avatar circle */}
@@ -73,8 +89,15 @@ export default function PersonaCard({
         isPremium={persona.is_premium}
       />
 
-      {/* Selected indicator */}
-      {selected && (
+      {/* Role badge — shown when selected with a role */}
+      {selected && roleLabel && (
+        <View style={[styles.roleBadge, { backgroundColor: roleColor }]}>
+          <Text style={styles.roleBadgeText}>{roleLabel}</Text>
+        </View>
+      )}
+
+      {/* Selected indicator — fallback check when no role */}
+      {selected && !roleLabel && (
         <View style={styles.checkCircle}>
           <Text style={styles.checkMark}>✓</Text>
         </View>
@@ -144,5 +167,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: Typography.fontWeight.bold as '700',
     color: Colors.text.inverse,
+  },
+  roleBadge: {
+    position: 'absolute',
+    top: Spacing.sm,
+    right: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  roleBadgeText: {
+    fontSize: Typography.fontSize.xs,
+    fontWeight: Typography.fontWeight.bold as '700',
+    color: Colors.text.inverse,
+    letterSpacing: 0.5,
   },
 });
