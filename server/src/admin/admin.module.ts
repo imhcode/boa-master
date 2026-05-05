@@ -21,7 +21,12 @@ import { Turn } from '../entities/turn.entity';
 @Module({
   imports: [
     TypeOrmModule.forFeature([AuditLog, SystemConfig, Report, User, Debate, Score, Agent, Turn]),
-    JwtModule.register({}), // uses global secret from auth module
+    JwtModule.registerAsync({
+      useFactory: () => ({
+        secret: process.env.JWT_SECRET || 'dev-secret-change-in-production',
+        signOptions: { expiresIn: '30d' },
+      }),
+    }),
   ],
   controllers: [AdminController],
   providers: [AdminService, AdminGuard, AuditLogService, StatsService, UserService, DebateAdminService, ConfigService],
