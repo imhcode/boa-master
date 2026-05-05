@@ -34,7 +34,7 @@ const SUGGESTIONS = [
 ];
 
 export default function IdeaInputScreen() {
-  const params = useLocalSearchParams<{ idea?: string }>();
+  const params = useLocalSearchParams<{ idea?: string; mode?: string }>();
   const insets = useSafeAreaInsets();
   const [idea, setIdea] = useState('');
   const [isFocused, setIsFocused] = useState(false);
@@ -51,9 +51,10 @@ export default function IdeaInputScreen() {
 
   function handleContinue() {
     if (!isValid) return;
+    const modeParam = params.mode ? `&mode=${params.mode}` : '';
     router.push({
       pathname: '/(main)/persona-select' as const,
-      params: { idea: idea.trim() },
+      params: { idea: idea.trim(), mode: params.mode ?? '1v1' },
     });
   }
 
