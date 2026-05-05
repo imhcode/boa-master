@@ -19,6 +19,7 @@ import { AdminService } from './admin.service';
 import { AuditLogService } from './audit-log.service';
 import { StatsService } from './stats.service';
 import { UserService } from './user.service';
+import { DebateAdminService } from './debate-admin.service';
 import type { AuditAction, AuditTargetType } from './audit-log.entity';
 
 class AdminLoginDto {
@@ -41,6 +42,7 @@ export class AdminController {
     private readonly auditLog: AuditLogService,
     private readonly statsService: StatsService,
     private readonly userService: UserService,
+    private readonly debateAdminService: DebateAdminService,
   ) {}
 
   // ── Auth ──
@@ -170,6 +172,101 @@ export class AdminController {
   @Delete('users/:id')
   async deleteUser(@Param('id') id: string, @Req() req: any) {
     return this.userService.deleteUser(req.user.id, id);
+  }
+
+  // ── Debates ──
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('debates')
+  async listDebates(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('status') status?: string,
+    @Query('mode') mode?: string,
+    @Query('userId') userId?: string,
+  ) {
+    return this.debateAdminService.listDebates({
+      page: page ? parseInt(page, 10) : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
+      status, mode, userId,
+    });
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('debates/:id')
+  async getDebateDetail(@Param('id') id: string) {
+    return this.debateAdminService.getDebateDetail(id);
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Post('debates/:id/force-end')
+  async forceEndDebate(@Param('id') id: string, @Req() req: any) {
+    return this.debateAdminService.forceEndDebate(req.user.id, id);
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Delete('debates/:id')
+  async deleteDebate(@Param('id') id: string, @Req() req: any) {
+    return this.debateAdminService.deleteDebate(req.user.id, id);
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Patch('debates/:debateId/turns/:turnId/moderate')
+  async moderateTurn(@Param('debateId') _debateId: string, @Param('turnId') turnId: string, @Req() req: any) {
+    return this.debateAdminService.moderateTurn(req.user.id, turnId);
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('debates/:id/export')
+  async exportDebate(@Param('id') id: string) {
+    return this.debateAdminService.exportDebate(id);
+  }
+
+  // ── Brainstorms ──
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('brainstorms')
+  async listBrainstorms(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('status') status?: string,
+    @Query('userId') userId?: string,
+  ) {
+    return this.debateAdminService.listDebates({
+      page: page ? parseInt(page, 10) : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
+      status,
+      mode: 'brainstorm',
+      userId,
+    });
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('brainstorms/:id')
+  async getBrainstormDetail(@Param('id') id: string) {
+    return this.debateAdminService.getDebateDetail(id);
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Post('brainstorms/:id/force-end')
+  async forceEndBrainstorm(@Param('id') id: string, @Req() req: any) {
+    return this.debateAdminService.forceEndDebate(req.user.id, id);
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('brainstorms/:id/export')
+  async exportBrainstorm(@Param('id') id: string) {
+    return this.debateAdminService.exportDebate(id);
   }
 
   // ── Audit Logs ──
