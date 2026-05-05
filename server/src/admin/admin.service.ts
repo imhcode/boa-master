@@ -102,26 +102,4 @@ export class AdminService {
 
     return { id: saved.id, email: saved.email ?? '' };
   }
-
-  /**
-   * Get admin dashboard overview.
-   */
-  async getDashboardOverview() {
-    const debateRepo = this.userRepo.manager.getRepository('debates');
-
-    const [totalUsers, totalDebates, totalBrainstorms, activeDebates] = await Promise.all([
-      this.userRepo.count(),
-      debateRepo.count(),
-      debateRepo.count({ where: { mode: 'brainstorm' } } as any),
-      debateRepo.count({ where: { status: 'active' } } as any),
-    ]);
-
-    return {
-      totalUsers,
-      totalDebates,
-      totalBrainstorms,
-      activeDebates,
-      timestamp: new Date().toISOString(),
-    };
-  }
 }

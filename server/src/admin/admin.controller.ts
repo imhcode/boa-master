@@ -3,16 +3,15 @@ import {
   Post,
   Get,
   Body,
-  Req,
-  UseGuards,
   Query,
+  UseGuards,
 } from '@nestjs/common';
-import { Request } from 'express';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { AdminGuard } from './admin.guard';
 import { AdminOnly } from './admin-only.decorator';
 import { AdminService } from './admin.service';
 import { AuditLogService } from './audit-log.service';
+import { StatsService } from './stats.service';
 import type { AuditAction, AuditTargetType } from './audit-log.entity';
 
 // ── DTOs ──
@@ -29,32 +28,78 @@ export class AdminController {
   constructor(
     private readonly adminService: AdminService,
     private readonly auditLog: AuditLogService,
+    private readonly statsService: StatsService,
   ) {}
 
-  /**
-   * Admin login. Returns JWT with admin role.
-   * POST /admin/login
-   */
+  // ── Auth ──
+
   @Post('login')
   async login(@Body() dto: AdminLoginDto) {
     return this.adminService.loginAdmin(dto.email, dto.password);
   }
 
-  /**
-   * Dashboard overview.
-   * GET /admin/dashboard
-   */
+  // ── Dashboard ──
+
   @AdminOnly()
   @UseGuards(JwtAuthGuard, AdminGuard)
   @Get('dashboard')
   async dashboard() {
-    return this.adminService.getDashboardOverview();
+    return this.statsService.getDashboardOverview();
   }
 
-  /**
-   * Get audit logs.
-   * GET /admin/audit-logs?page=1&limit=20&action=&targetType=
-   */
+  // ── Stats ──
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('stats/modes')
+  async modeDistribution() {
+    return this.statsService.getModeDistribution();
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('stats/completion')
+  async completionRate() {
+    return this.statsService.getCompletionRate();
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('stats/scores')
+  async scoreDistribution() {
+    return this.statsService.getScoreDistribution();
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('stats/growth')
+  async userGrowth(@Query('days') days?: string) {
+    return this.statsService.getUserGrowth(days ? parseInt(days, 10) : undefined);
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('stats/personas')
+  async personaPopularity() {
+    return this.statsService.getPersonaPopularity();
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('stats/engagement')
+  async engagementMetrics() {
+    return this.statsService.getEngagementMetrics();
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('stats/retention')
+  async retention(@Query('days') days?: string) {
+    return this.statsService.getRetention(days ? parseInt(days, 10) : undefined);
+  }
+
+  // ── Audit Logs ──
+
   @AdminOnly()
   @UseGuards(JwtAuthGuard, AdminGuard)
   @Get('audit-logs')
