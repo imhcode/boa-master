@@ -14,6 +14,7 @@ import { SystemConfig } from './system-config.entity';
 import { Report } from './report.entity';
 import { Notification } from './notification.entity';
 import { NotificationService } from './notification.service';
+import { AnalyticsService } from './analytics.service';
 import { User } from '../entities/user.entity';
 import { Debate } from '../entities/debate.entity';
 import { Score } from '../entities/score.entity';
@@ -31,7 +32,7 @@ import { Turn } from '../entities/turn.entity';
     }),
   ],
   controllers: [AdminController],
-  providers: [AdminService, AdminGuard, AuditLogService, StatsService, UserService, DebateAdminService, ConfigService, NotificationService],
-  exports: [AdminService, AuditLogService, AdminGuard, StatsService, UserService, DebateAdminService, ConfigService, NotificationService],
+  providers: [AdminService, AdminGuard, AuditLogService, StatsService, UserService, DebateAdminService, ConfigService, NotificationService, AnalyticsService],
+  exports: [AdminService, AuditLogService, AdminGuard, StatsService, UserService, DebateAdminService, ConfigService, NotificationService, AnalyticsService],
 })
 export class AdminModule {}

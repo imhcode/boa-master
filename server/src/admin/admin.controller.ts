@@ -22,6 +22,7 @@ import { UserService } from './user.service';
 import { DebateAdminService } from './debate-admin.service';
 import { ConfigService } from './config.service';
 import { NotificationService } from './notification.service';
+import { AnalyticsService } from './analytics.service';
 import type { AuditAction, AuditTargetType } from './audit-log.entity';
 import type { ReportReason, ReportStatus } from './report.entity';
 
@@ -64,6 +65,7 @@ export class AdminController {
     private readonly debateAdminService: DebateAdminService,
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
+    private readonly analyticsService: AnalyticsService,
   ) {}
 
   // ── Auth ──
@@ -373,6 +375,50 @@ export class AdminController {
     @Req() req: any,
   ) {
     return this.configService.reviewReport(req.user.id, id, dto.status, dto.adminNotes);
+  }
+
+  // ── Advanced Analytics ──
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('analytics/growth-trends')
+  async getGrowthTrends(@Query('days') days?: string) {
+    return this.analyticsService.getGrowthTrends(days ? parseInt(days, 10) : 30);
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('analytics/funnel')
+  async getFunnel() {
+    return this.analyticsService.getFunnel();
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('analytics/score-distribution')
+  async getScoreDistribution() {
+    return this.analyticsService.getScoreDistribution();
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('analytics/debate-time-series')
+  async getDebateTimeSeries(@Query('days') days?: string) {
+    return this.analyticsService.getDebateTimeSeries(days ? parseInt(days, 10) : 30);
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('analytics/user-segments')
+  async getUserSegments() {
+    return this.analyticsService.getUserSegments();
+  }
+
+  @AdminOnly()
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get('analytics/ai-insights')
+  async getAIInsights() {
+    return this.analyticsService.getAIInsights();
   }
 
   // ── Notifications ──
