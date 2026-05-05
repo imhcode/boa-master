@@ -230,12 +230,18 @@ export class DebateEngine {
 
     // 7. Select next agent
     const activeAgents = getActiveAgents(this.state.agents);
+
+    // Determine if user was attacked (for ally defend priority)
+    const userWasAttacked = eventType === 'counter' ||
+      (result.events?.some(e => e.type === 'tension_update' && e.new > (e.old ?? 0) + 10) ?? false);
+
     const nextAgent = calculateNextTurn(
       activeAgents,
       this.state.session.activeAgent,
       this.state.mode,
       context,
       this.engineConfig,
+      userWasAttacked,
     );
 
     if (!nextAgent) {

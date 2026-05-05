@@ -9,7 +9,7 @@ import type { TurnContext, EngineConfig } from './types';
 
 /**
  * Calculate which agent should take the next turn.
- * Priority: mentioned agent > highest tension agent (weighted random).
+ * Priority: mentioned agent > ally (if user was attacked) > highest tension agent (weighted random).
  */
 export function calculateNextTurn(
   agents: AgentState[],
@@ -17,6 +17,7 @@ export function calculateNextTurn(
   mode: DebateMode,
   context?: TurnContext,
   config?: Partial<Pick<EngineConfig, 'maxTurns'>>,
+  userWasAttacked?: boolean,  // NEW: set when last action was opponent attacking user
 ): AgentState | null {
   // Filter out agents that aren't in play
   const eligible = agents.filter(a => {
@@ -40,9 +41,21 @@ export function calculateNextTurn(
     if (mentioned) return mentioned;
   }
 
+  // Priority 1.5: If user was attacked, ally gets priority to defend
+  // 60% chance ally speaks next (not always — keeps it unpredictable)
+  if (userWasAttacked && Math.random() < 0.6) {
+    const ally = eligible.find(a => a.mode === 'ally');
+    if (ally) return ally;
+  }
+
   // Priority 2: Weighted random by tension
   // Higher tension = higher priority (more likely to speak)
-  return weightedRandom(eligible, a => a.tension + 1);
+  // Ally gets a tension bonus so they speak more frequently
+  return weightedRandom(eligible, a => {
+    const tensionWeight = a.tension + 1;
+    const allyBonus = a.mode === 'ally' ? 20 : 0;  // allies get +20 weight
+    return tensionWeight + allyBonus;
+  });
 }
 
 /**
