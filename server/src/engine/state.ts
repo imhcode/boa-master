@@ -59,20 +59,24 @@ export function createInitialState(
   const now = Date.now();
 
   return {
-    agents: agents.map(config => ({
-      id: generateId(),
-      name: config.name,
-      tension: 0,
-      alignment: 0,
-      trust: 50,
-      mode: 'neutral' as AlignmentState,
-      config,
-      cooldowns: {
-        autoAttackUntil: 0,
-      },
-      hasUsedAutoAttack: false,
-      hasUsedLastStand: false,
-    })),
+    agents: agents.map(config => {
+      const isAlly = config.initialRole === 'ally';
+      return {
+        id: generateId(),
+        name: config.name,
+        tension: 0,
+        alignment: isAlly ? 50 : -20,
+        trust: isAlly ? 75 : 30,
+        mode: (isAlly ? 'ally' : 'opponent') as AlignmentState,
+        config,
+        cooldowns: {
+          autoAttackUntil: 0,
+        },
+        hasUsedAutoAttack: false,
+        hasUsedLastStand: false,
+        wasAlly: isAlly || undefined,
+      };
+    }),
     user: {
       hr: 80,
       hrState: 'normal',

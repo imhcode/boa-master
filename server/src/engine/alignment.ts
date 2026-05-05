@@ -26,6 +26,18 @@ export function updateAlignment(
     : baseDelta;
 
   const newAlignment = clamp(agent.alignment + delta, -100, 100);
+
+  // Ally alignment floor: allies (and former allies) can't drop below -20
+  // This makes it harder to fully turn against the user once they've been an ally
+  const ALLY_ALIGNMENT_FLOOR = -20;
+  if (agent.mode === 'ally' || agent.wasAlly) {
+    return {
+      alignment: Math.max(newAlignment, ALLY_ALIGNMENT_FLOOR),
+      state: classifyAlignment(Math.max(newAlignment, ALLY_ALIGNMENT_FLOOR), config.alignmentThresholds),
+      mode: determineMode(Math.max(newAlignment, ALLY_ALIGNMENT_FLOOR), config),
+    };
+  }
+
   const state = classifyAlignment(newAlignment, config.alignmentThresholds);
 
   // Determine mode from alignment
@@ -39,6 +51,13 @@ export function updateAlignment(
   }
 
   return { alignment: newAlignment, state, mode };
+}
+
+/** Helper: determine mode from alignment value */
+function determineMode(alignment: number, config: EngineConfig): 'ally' | 'neutral' | 'opponent' {
+  if (alignment > config.alignmentThresholds.ally) return 'ally';
+  if (alignment < config.alignmentThresholds.opponent) return 'opponent';
+  return 'neutral';
 }
 
 /**

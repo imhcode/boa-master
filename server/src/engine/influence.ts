@@ -94,13 +94,16 @@ export function applyMutualInfluence(
 /**
  * Check if a coalition has formed among opponent agents.
  * Coalition triggers when 2+ agents have alignment below threshold.
+ * Ally agents CANNOT join a coalition against the user.
  */
 export function checkCoalition(
   agents: AgentState[],
   config: EngineConfig,
 ): Coalition | null {
   const opponents = agents.filter(
-    a => a.alignment < config.coalitionAlignmentThreshold,
+    a => a.alignment < config.coalitionAlignmentThreshold
+      && a.mode !== 'ally'    // allies cannot coalition against user
+      && !a.wasAlly,           // former allies also excluded from coalition
   );
 
   if (opponents.length >= config.coalitionMinAgents) {
