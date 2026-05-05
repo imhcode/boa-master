@@ -1,0 +1,65 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useAuth } from '@/lib/auth';
+import {
+  LayoutDashboard,
+  Users,
+  Swords,
+  Lightbulb,
+  Settings,
+  ShieldAlert,
+  FileText,
+  LogOut,
+} from 'lucide-react';
+
+const NAV = [
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/users', label: 'Users', icon: Users },
+  { href: '/debates', label: 'Debates', icon: Swords },
+  { href: '/brainstorms', label: 'Brainstorms', icon: Lightbulb },
+  { href: '/reports', label: 'Reports', icon: ShieldAlert },
+  { href: '/config', label: 'Config', icon: Settings },
+  { href: '/audit-logs', label: 'Audit Logs', icon: FileText },
+];
+
+export function Sidebar() {
+  const pathname = usePathname();
+  const { user, logout } = useAuth();
+
+  return (
+    <aside className="flex h-screen w-60 flex-col border-r bg-card">
+      <div className="flex h-14 items-center border-b px-4">
+        <h1 className="text-lg font-bold">🛡️ BOA CMS</h1>
+      </div>
+      <nav className="flex-1 space-y-1 p-2">
+        {NAV.map(item => {
+          const active = pathname === item.href || pathname.startsWith(item.href + '/');
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
+                active ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'
+              }`}
+            >
+              <item.icon className="h-4 w-4" />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="border-t p-3">
+        <div className="mb-2 text-xs text-muted-foreground">{user?.email}</div>
+        <button
+          onClick={logout}
+          className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10"
+        >
+          <LogOut className="h-4 w-4" />
+          Logout
+        </button>
+      </div>
+    </aside>
+  );
+}
