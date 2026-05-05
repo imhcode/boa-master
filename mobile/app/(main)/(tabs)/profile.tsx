@@ -18,6 +18,7 @@ import {
   Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
@@ -166,7 +167,7 @@ export default function ProfileScreen() {
           <Pressable style={styles.avatar} onPress={() => setAvatarPickerVisible(true)}>
             <Text style={styles.avatarEmojiText}>{avatarEmoji}</Text>
             <View style={styles.avatarEditBadge}>
-              <Text style={styles.avatarEditBadgeText}>✏️</Text>
+              <Ionicons name="pencil" size={10} color="#fff" />
             </View>
           </Pressable>
 
@@ -189,17 +190,17 @@ export default function ProfileScreen() {
                 {saving ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.nameSaveBtnText}>✓</Text>
+                  <Ionicons name="checkmark" size={18} color="#fff" />
                 )}
               </Pressable>
               <Pressable style={styles.nameCancelBtn} onPress={() => setEditingName(false)}>
-                <Text style={styles.nameCancelBtnText}>✕</Text>
+                <Ionicons name="close" size={16} color={Colors.text.muted} />
               </Pressable>
             </View>
           ) : (
             <Pressable style={styles.nameRow} onPress={handleEditName}>
               <Text style={styles.username}>{displayName}</Text>
-              <Text style={styles.editIcon}>✏️</Text>
+              <Ionicons name="pencil" size={14} color={Colors.text.muted} />
             </Pressable>
           )}
 
@@ -218,30 +219,36 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* Stats */}
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{totalDebates}</Text>
-            <Text style={styles.statLabel}>Debates</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{xp}</Text>
-            <Text style={styles.statLabel}>Total XP</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{achievements.length}</Text>
-            <Text style={styles.statLabel}>Badges</Text>
-          </View>
+      {/* Stats */}
+      <View style={styles.statsRow}>
+        <View style={styles.statCard}>
+          <Ionicons name="chatbubbles-outline" size={16} color={Colors.accent.primary} />
+          <Text style={styles.statValue}>{totalDebates}</Text>
+          <Text style={styles.statLabel}>Debates</Text>
         </View>
+        <View style={styles.statCard}>
+          <Ionicons name="star-outline" size={16} color={Colors.accent.secondary} />
+          <Text style={styles.statValue}>{xp}</Text>
+          <Text style={styles.statLabel}>Total XP</Text>
+        </View>
+        <View style={styles.statCard}>
+          <Ionicons name="ribbon-outline" size={16} color={Colors.accent.tertiary} />
+          <Text style={styles.statValue}>{achievements.length}</Text>
+          <Text style={styles.statLabel}>Badges</Text>
+        </View>
+      </View>
 
         {/* Link Account (guest only) */}
         {isGuest && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Account</Text>
             <Pressable style={styles.linkAccountButton} onPress={handleLinkAccount}>
-              <Text style={styles.linkAccountText}>
-                🔗 Link Email or Google Account
-              </Text>
+              <View style={styles.linkAccountRow}>
+                <Ionicons name="link" size={20} color={Colors.accent.primary} />
+                <Text style={styles.linkAccountText}>
+                  Link Email or Google Account
+                </Text>
+              </View>
               <Text style={styles.linkAccountSubtext}>
                 Save your debates and progress permanently
               </Text>
@@ -258,9 +265,10 @@ export default function ProfileScreen() {
             </Text>
           ) : (
             achievements.map((id) => (
-              <View key={id} style={styles.achievementChip}>
-                <Text style={styles.achievementText}>🏅 {id}</Text>
-              </View>
+            <View key={id} style={styles.achievementChip}>
+              <Ionicons name="ribbon" size={16} color={Colors.warning} style={{ marginRight: 6 }} />
+              <Text style={styles.achievementText}>{id}</Text>
+            </View>
             ))
           )}
         </View>
@@ -292,13 +300,8 @@ export default function ProfileScreen() {
                 ]}
                 onPress={() => setLanguage('id')}
               >
-                <Text
-                  style={[
-                    styles.languageButtonText,
-                    language === 'id' && styles.languageButtonTextActive,
-                  ]}
-                >
-                  🇮🇩 ID
+                <Text style={[styles.languageButtonText, language === 'id' && styles.languageButtonTextActive]}>
+                  ID
                 </Text>
               </Pressable>
               <Pressable
@@ -308,13 +311,8 @@ export default function ProfileScreen() {
                 ]}
                 onPress={() => setLanguage('en')}
               >
-                <Text
-                  style={[
-                    styles.languageButtonText,
-                    language === 'en' && styles.languageButtonTextActive,
-                  ]}
-                >
-                  🇬🇧 EN
+                <Text style={[styles.languageButtonText, language === 'en' && styles.languageButtonTextActive]}>
+                  EN
                 </Text>
               </Pressable>
             </View>
@@ -420,9 +418,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarEditBadgeText: {
-    fontSize: 10,
-  },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -432,9 +427,7 @@ const styles = StyleSheet.create({
     fontSize: Typography.fontSize.xl,
     fontWeight: Typography.fontWeight.bold as '700',
     color: Colors.text.primary,
-  },
-  editIcon: {
-    fontSize: 14,
+    marginRight: Spacing.xs,
   },
   nameEditRow: {
     flexDirection: 'row',
@@ -463,11 +456,6 @@ const styles = StyleSheet.create({
   nameSaveBtnDisabled: {
     opacity: 0.5,
   },
-  nameSaveBtnText: {
-    fontSize: 18,
-    color: '#fff',
-    fontWeight: '700',
-  },
   nameCancelBtn: {
     width: 36,
     height: 36,
@@ -477,10 +465,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: Colors.border,
-  },
-  nameCancelBtnText: {
-    fontSize: 16,
-    color: Colors.text.muted,
   },
   userEmail: {
     fontSize: Typography.fontSize.sm,
@@ -557,6 +541,12 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     borderWidth: 1,
     borderColor: Colors.accent.primary,
+  },
+  linkAccountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   linkAccountText: {
     fontSize: Typography.fontSize.lg,
