@@ -407,6 +407,46 @@ export class AuthService {
     await this.userRepo.update(userId, { is_premium: true });
   }
 
+  async updateProfile(
+    userId: string,
+    dto: { displayName?: string; avatarEmoji?: string },
+  ): Promise<{
+    success: boolean;
+    displayName: string;
+    avatarEmoji: string | null;
+  }> {
+    const user = await this.validateUser(userId);
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    if (dto.displayName) {
+      // Sanitize: strip HTML/tags, trim, truncate
+      const clean = dto.displayName
+        .replace(/<[^>]*>/g, '')
+        .replace(/[<>"'&]/g, '')
+        .trim()
+        .slice(0, 30);
+      if (clean.length < 2) {
+        throw new BadRequestException('Display name must be at least 2 characters');
+      }
+      user.display_name = clean;
+    }
+
+    if (dto.avatarEmoji !== undefined) {
+      // Store emoji in avatar_url field with prefix "emoji:" for backwards compat
+      user.avatar_url = dto.avatarEmoji ? `emoji:${dto.avatarEmoji}` : null;
+    }
+
+    await this.userRepo.save(user);
+
+    return {
+      success: true,
+      displayName: user.display_name,
+      avatarEmoji: user.avatar_url?.startsWith('emoji:') ? user.avatar_url.slice(6) : null,
+    };
+  }
+
   async getUserProfile(
     userId: string,
   ): Promise<{
@@ -420,6 +460,7 @@ export class AuthService {
     totalXP: number;
     level: number;
     debatesCount: number;
+    avatarEmoji: string | null;
     createdAt: Date;
   }> {
     const user = await this.validateUser(userId);
@@ -438,6 +479,7 @@ export class AuthService {
       totalXP: user.xp,
       level: user.level,
       debatesCount: user.debates_completed,
+      avatarEmoji: user.avatar_url?.startsWith('emoji:') ? user.avatar_url.slice(6) : null,
       createdAt: user.created_at,
     };
   }
