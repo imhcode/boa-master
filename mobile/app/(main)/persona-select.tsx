@@ -44,7 +44,9 @@ const FILTER_TABS: { key: FilterTab; label: string }[] = [
 
 type AgentRole = 'ally' | 'opponent';
 
-const MAX_AGENTS = 3;
+// Max agents depends on mode: ally mode = 4 (1 ally + 3 opponents), others = 3
+const DEFAULT_MAX_AGENTS = 3;
+const ALLY_MAX_AGENTS = 4;
 
 // --- Filter logic ---
 
@@ -72,7 +74,7 @@ function matchesSearch(persona: PersonaConfig, query: string): boolean {
 // --- Main Screen ---
 
 export default function PersonaSelectScreen() {
-  const params = useLocalSearchParams<{ idea?: string }>();
+  const params = useLocalSearchParams<{ idea?: string; mode?: string }>();
   const language = useUIStore((s) => s.language);
   const insets = useSafeAreaInsets();
   const [selection, setSelection] = useState<Map<string, AgentRole>>(new Map());
@@ -80,6 +82,12 @@ export default function PersonaSelectScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState("");
+
+  const debateMode = params.mode ?? '1v1';
+  const isAllyMode = debateMode === 'ally';
+  const isMultiMode = debateMode === 'multi';
+  const maxAgents = isAllyMode ? ALLY_MAX_AGENTS : DEFAULT_MAX_AGENTS;
+  const minAgents = isAllyMode ? 2 : 1; // Ally mode needs at least 1 ally + 1 opponent
 
   // Redirect if no idea provided
   useEffect(() => {
@@ -105,14 +113,19 @@ export default function PersonaSelectScreen() {
       const next = new Map(prev);
       if (next.has(key)) {
         next.delete(key);
-      } else if (next.size < MAX_AGENTS) {
-        // First agent = ally, rest = opponent
-        const role: AgentRole = !hasAlly || prev.size === 0 ? 'ally' : 'opponent';
-        next.set(key, role);
+      } else if (next.size < maxAgents) {
+        // In ally mode: first agent = ally, rest = opponent
+        // In other modes: all opponents
+        if (isAllyMode) {
+          const role: AgentRole = !hasAlly || prev.size === 0 ? 'ally' : 'opponent';
+          next.set(key, role);
+        } else {
+          next.set(key, 'opponent');
+        }
       }
       return next;
     });
-  }, [hasAlly]);
+  }, [hasAlly, maxAgents, isAllyMode]);
 
   const toggleRole = useCallback((key: string) => {
     setSelection((prev) => {
@@ -134,6 +147,12 @@ export default function PersonaSelectScreen() {
 
   const handleStart = useCallback(async () => {
     if (selection.size === 0 || starting) return;
+
+    // Ally mode validation: must have exactly 1 ally + at least 1 opponent
+    if (isAllyMode && !hasAlly && selection.size >= 2) {
+      setStartError('Ally mode requires 1 ally. Long press an agent to set as ally.');
+      return;
+    }
 
     const selectedKeys = Array.from(selection.keys());
     const roles = Object.fromEntries(selection.entries());
@@ -175,7 +194,7 @@ export default function PersonaSelectScreen() {
     });
   };
 
-  const isAtLimit = selectedSize >= MAX_AGENTS;
+  const isAtLimit = selectedSize >= maxAgents;
 
   return (
     <KeyboardAvoidingView
@@ -192,9 +211,15 @@ export default function PersonaSelectScreen() {
         <Pressable onPress={() => router.back()} hitSlop={12}>
           <Text style={styles.backText}>← Back</Text>
         </Pressable>
-        <Text style={styles.headerTitle}>Choose Your Team</Text>
+        <Text style={styles.headerTitle}>
+          {isAllyMode ? 'Ally Mode' : isMultiMode ? 'Free-for-All' : 'Choose Opponents'}
+        </Text>
         <Text style={styles.headerSubtitle}>
-          🤝 1 Ally + ⚔️ 1–2 Opponents (long press to toggle role)
+          {isAllyMode
+            ? '🤝 Pick 1 Ally + ⚔️ 2–3 Opponents (long press to toggle)'
+            : isMultiMode
+            ? '🔥 Select 2–4 opponents — no allies here'
+            : '⚔️ Pick 1 opponent for a classic debate'}
         </Text>
       </View>
 
@@ -262,10 +287,10 @@ export default function PersonaSelectScreen() {
       <View style={styles.selectionBar}>
         <View style={styles.selectionInfo}>
           <Text style={styles.selectionText}>
-            {selectedSize} of {MAX_AGENTS} selected
+            {selectedSize} of {maxAgents} selected
           </Text>
           {hasAlly && <Text style={styles.allyText}> 🤝</Text>}
-          {selectedSize > 1 && !hasAlly && <Text style={styles.noAllyText}> ⚠️ No ally</Text>}
+          {isAllyMode && selectedSize > 1 && !hasAlly && <Text style={styles.noAllyText}> ⚠️ Need ally</Text>}
           {isAtLimit && <Text style={styles.limitText}>— limit reached</Text>}
         </View>
         {selectedSize > 0 && (
