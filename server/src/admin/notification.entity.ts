@@ -1,9 +1,9 @@
 import {
   Entity,
-  PrimaryGeneratedColumnType,
+  PrimaryGeneratedColumn,
   Column,
   ManyToOne,
-  CreateDateColumnType,
+  CreateDateColumn,
 } from 'typeorm';
 import { User } from '../entities/user.entity';
 
@@ -23,7 +23,7 @@ export type NotificationPriority = 'low' | 'medium' | 'high' | 'critical';
 
 @Entity('notifications')
 export class Notification {
-  @PrimaryGeneratedColumnType('uuid')
+  @PrimaryGeneratedColumn('uuid')
   id: string;
 
   @Column({ type: 'varchar', length: 100 })
@@ -56,6 +56,6 @@ export class Notification {
   @ManyToOne(() => User, { nullable: true })
   recipient: User;
 
-  @CreateDateColumnType()
+  @CreateDateColumn()
   created_at: Date;
 }
