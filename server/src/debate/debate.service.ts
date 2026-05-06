@@ -38,7 +38,8 @@ interface ActiveDebate {
 export class StartDebateBody {
   idea!: string;
   agents!: string[] | undefined;
-  mode?: '1v1' | 'multi';
+  mode?: '1v1' | 'multi' | 'ally';
+  roles?: Record<string, 'ally' | 'opponent'>;
   language?: 'id' | 'en';
 }
 
@@ -97,6 +98,16 @@ export class DebateService {
       }
     }
 
+    // Ally mode validation: must have at least 1 ally + 1 opponent
+    if (dto.mode === 'ally' && dto.roles) {
+      const roleValues = Object.values(dto.roles);
+      const allyCount = roleValues.filter(r => r === 'ally').length;
+      const foeCount = roleValues.filter(r => r === 'opponent').length;
+      if (allyCount < 1 || foeCount < 1) {
+        throw new BadRequestException('Ally mode requires at least 1 ally and 1 opponent');
+      }
+    }
+
     // Security: sanitize topic
     const topicSanitized = sanitizeTopic(dto.idea);
     if (topicSanitized.blocked) {
@@ -111,8 +122,8 @@ export class DebateService {
     };
     const engine = new DebateEngine(engineConfig);
 
-    const mode: DebateMode = dto.mode === 'multi' ? 'multi' : '1v1';
-    engine.init(dto.agents, idea, '', mode, false, dto.language ?? 'id');
+    const mode: DebateMode = dto.mode === 'multi' ? 'multi' : dto.mode === 'ally' ? 'ally' : '1v1';
+    engine.init(dto.agents, idea, '', mode, false, dto.language ?? 'id', dto.roles);
 
     // Save to DB
     const debateEntity = this.debateRepo.create({
@@ -1187,7 +1198,7 @@ export class DebateService {
   }
 
   private mapModeToEntity(mode: DebateMode): '1v1' | '1v2' | '2v2' {
-    return mode === 'multi' ? '1v2' : '1v1';
+    return mode === 'multi' ? '1v2' : mode === 'ally' ? '2v2' : '1v1';
   }
 
   private mapTurnResult(result: TurnResult) {

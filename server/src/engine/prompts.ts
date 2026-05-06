@@ -39,7 +39,7 @@ export interface PromptContext {
   user: UserState;
   agents: AgentState[];
   topic: string;
-  mode: '1v1' | 'multi';
+  mode: '1v1' | 'multi' | 'ally';
   lastMessages: MessageHistoryItem[];
   respondingTo?: string; // name of who the agent is responding to
   isPremium: boolean;

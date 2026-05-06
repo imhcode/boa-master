@@ -108,6 +108,7 @@ export class DebateEngine {
     mode: DebateMode = '1v1',
     isPremium: boolean = false,
     language: 'id' | 'en' = 'id',
+    roles?: Record<string, 'ally' | 'opponent'>,
   ): void {
     this.isPremium = isPremium;
     this.language = language;
@@ -125,13 +126,14 @@ export class DebateEngine {
       this.personaMap.set(p.name, p);
     }
 
-    // Build AgentConfig from PersonaConfig
+    // Build AgentConfig from PersonaConfig — apply roles if provided
     const agentConfigs: AgentConfig[] = resolvedPersonas.map(p => ({
       name: p.name,
       aggressiveness: p.aggressiveness / 100,
       patience: p.patience / 100,
       influence_power: p.influence_power / 100,
       style: p.style,
+      initialRole: roles?.[p.key] ?? roles?.[p.name],
     }));
 
     // Create initial state

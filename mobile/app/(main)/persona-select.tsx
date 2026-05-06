@@ -107,6 +107,7 @@ export default function PersonaSelectScreen() {
   // Track selected count for limit
   const selectedSize = selection.size;
   const hasAlly = Array.from(selection.values()).some((r) => r === 'ally');
+  const hasFoe = Array.from(selection.values()).some((r) => r === 'opponent');
 
   const togglePersona = useCallback((key: string) => {
     setSelection((prev) => {
@@ -148,10 +149,16 @@ export default function PersonaSelectScreen() {
   const handleStart = useCallback(async () => {
     if (selection.size === 0 || starting) return;
 
-    // Ally mode validation: must have exactly 1 ally + at least 1 opponent
-    if (isAllyMode && !hasAlly && selection.size >= 2) {
-      setStartError('Ally mode requires 1 ally. Long press an agent to set as ally.');
-      return;
+    // Ally mode validation: must have at least 1 ally + 1 opponent
+    if (isAllyMode) {
+      if (!hasAlly) {
+        setStartError('Ally mode requires 1 ally. Long press an agent to set as ally.');
+        return;
+      }
+      if (!hasFoe) {
+        setStartError('Ally mode requires at least 1 opponent.');
+        return;
+      }
     }
 
     const selectedKeys = Array.from(selection.keys());
@@ -168,7 +175,7 @@ export default function PersonaSelectScreen() {
       }>("/debate/start", {
         idea,
         agents: selectedKeys,
-        mode: selectedKeys.length > 1 ? 'multi' : '1v1',
+        mode: isAllyMode ? 'ally' : selectedKeys.length > 1 ? 'multi' : '1v1',
         roles,
         language,
       });
@@ -290,7 +297,8 @@ export default function PersonaSelectScreen() {
             {selectedSize} of {maxAgents} selected
           </Text>
           {hasAlly && <Text style={styles.allyText}> 🤝</Text>}
-          {isAllyMode && selectedSize > 1 && !hasAlly && <Text style={styles.noAllyText}> ⚠️ Need ally</Text>}
+          {isAllyMode && !hasAlly && selectedSize > 0 && <Text style={styles.noAllyText}> ⚠️ Need ally</Text>}
+          {isAllyMode && hasAlly && !hasFoe && selectedSize > 1 && <Text style={styles.noAllyText}> ⚠️ Need foe</Text>}
           {isAtLimit && <Text style={styles.limitText}>— limit reached</Text>}
         </View>
         {selectedSize > 0 && (
@@ -335,10 +343,10 @@ export default function PersonaSelectScreen() {
         <Pressable
           style={[
             styles.startButton,
-            (selectedSize === 0 || starting) && styles.buttonDisabled,
+            (selectedSize === 0 || starting || (isAllyMode && (!hasAlly || !hasFoe))) && styles.buttonDisabled,
           ]}
           onPress={handleStart}
-          disabled={selectedSize === 0 || starting}
+          disabled={selectedSize === 0 || starting || (isAllyMode && (!hasAlly || !hasFoe))}
         >
           {starting ? (
             <ActivityIndicator color={Colors.text.primary} />

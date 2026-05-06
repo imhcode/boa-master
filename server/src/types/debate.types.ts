@@ -1,4 +1,4 @@
-export type DebateMode = '1v1' | 'multi';
+export type DebateMode = '1v1' | 'multi' | 'ally';
 
 export type TensionState = 'calm' | 'engaged' | 'heated';
 export type AlignmentState = 'ally' | 'neutral' | 'opponent';
