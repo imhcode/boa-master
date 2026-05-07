@@ -14,6 +14,7 @@ import type {
   BrainstormOutputSection,
   BrainstormRevision,
   StartBrainstormDto,
+  BrainstormTechnique,
 } from '../types/brainstorm.types';
 import { BRAINSTORM_PERSONA_ROLE_MAP } from '../types/brainstorm.types';
 
@@ -84,11 +85,12 @@ export class BrainstormEngine {
 
   // ── Initialize ──
 
-  init(dto: StartBrainstormDto, sessionId: string): BrainstormSession {
-    const { idea, agents: personaKeys, focus, language = 'id', customRoles } = dto;
+  init(dto: StartBrainstormDto, sessionId: string, techniques: BrainstormTechnique[] = []): BrainstormSession {
+    const { idea, agents: personaKeys, focus, language = 'id', customRoles, approach } = dto;
 
-    // Resolve personas
-    const resolvedPersonas = personaKeys.map(key => {
+    // Resolve personas (default to architect/skeptic/visionary if not specified)
+    const keys = personaKeys?.length ? personaKeys : ['the-architect', 'the-skeptic', 'the-visionary'];
+    const resolvedPersonas = keys.map(key => {
       const persona = PERSONAS.find(p => p.key === key || p.name.toLowerCase() === key.toLowerCase());
       if (!persona) throw new Error(`Persona not found: ${key}`);
       return persona;
@@ -140,6 +142,14 @@ export class BrainstormEngine {
       autoContinueCount: 0,
       maxAutoContinue: this.config.maxAutoContinue,
       createdAt: new Date(),
+      // BMAD fields
+      approach: approach ?? (techniques.length > 0 ? 'user-selected' : undefined),
+      selectedTechniques: techniques,
+      currentTechniqueIndex: 0,
+      ideaCount: 0,
+      ideaDomains: [],
+      coachingCycle: 0,
+      isBmadMode: techniques.length > 0 || !!approach,
     };
 
     return { ...this.session };
