@@ -37,6 +37,8 @@ import type {
   BrainstormPhase,
   BrainstormOutputSection,
   BrainstormRevision,
+  BrainstormTechnique,
+  BrainstormEnhancedOutput,
   Language,
 } from '../../../src/types/index';
 
@@ -95,12 +97,18 @@ function generateId(): string {
 }
 
 function getPhaseLabel(phase: BrainstormPhase): string {
-  const map: Record<BrainstormPhase, string> = {
-    opening: '💬 Opening — Setting Up',
-    discussion: '🔀 Discussing — Exploring Ideas',
-    synthesizing: '✨ Synthesizing — Building Insight',
-    revision: '✏️ Revising — Polishing Output',
-    ended: '✅ Complete',
+  const map: Record<string, string> = {
+    idle: '⏳ Menunggu',
+    setup: '🎯 Setup — Memilih Teknik',
+    opening: '💬 Opening — Memulai Diskusi',
+    exploration: '🔍 Eksplorasi — Menjelajahi Ide',
+    pattern_recognition: '🧩 Pola — Mengenali Tema',
+    development: '🔨 Pengembangan — Mendalami Ide',
+    discussion: '🔀 Diskusi — Mengeksplorasi',
+    synthesizing: '✨ Sintesis — Merangkum',
+    revision: '✏️ Revisi — Menyempurnakan',
+    ended: '✅ Selesai',
+    done: '✅ Selesai',
   };
   return map[phase] ?? phase;
 }
@@ -119,6 +127,54 @@ function PhaseBadge({ phase }: { phase: BrainstormPhase }) {
 }
 
 // --- Typing Indicator ---
+
+// --- Technique Indicator (BMAD) ---
+
+function TechniqueIndicator({ technique, index, total }: { technique: BrainstormTechnique | null; index: number; total: number }) {
+  if (!technique) return null;
+  return (
+    <View style={techniqueStyles.container}>
+      <View style={techniqueStyles.badge}>
+        <Text style={techniqueStyles.badgeIcon}>🧠</Text>
+        <Text style={techniqueStyles.badgeName} numberOfLines={1}>{technique.name}</Text>
+      </View>
+      <Text style={techniqueStyles.progress}>{index + 1}/{total}</Text>
+    </View>
+  );
+}
+
+const techniqueStyles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1E1E3F',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    gap: 4,
+    flex: 1,
+    marginRight: 8,
+  },
+  badgeIcon: {
+    fontSize: 12,
+  },
+  badgeName: {
+    fontSize: 11,
+    color: '#A29BFE',
+    fontWeight: '600' as const,
+    flex: 1,
+  },
+  progress: {
+    fontSize: 11,
+    color: '#8888AA',
+  },
+});
 
 function TypingIndicator({ agentName }: { agentName: string }) {
   const [dotCount, setDotCount] = useState(0);
@@ -254,6 +310,12 @@ export default function LiveBrainstormScreen() {
     setOutput,
     updateOutputSection,
     syncState,
+    // BMAD
+    currentTechnique,
+    ideaCount,
+    domainDistribution,
+    isBmadMode,
+    setTechnique,
   } = useBrainstormStore();
   const insets = useSafeAreaInsets();
 
@@ -273,7 +335,10 @@ export default function LiveBrainstormScreen() {
   const socketRef = useRef<Socket | null>(null);
 
   const isUserTurn = phase === 'opening' || phase === 'discussion';
-  const isEnded = phase === 'ended';
+  const isEnded = phase === 'ended' || phase === 'done';
+  const isBmadSession = isBmadMode || !!(currentSession?.approach);
+  const totalTechniques = currentSession?.selectedTechniques?.length ?? 0;
+  const currentTechIndex = currentSession?.currentTechniqueIndex ?? 0;
   const isSynthesizing = phase === 'synthesizing';
 
   // --- Fetch brainstorm state on mount ---
@@ -429,6 +494,12 @@ export default function LiveBrainstormScreen() {
       setActiveAgent(null);
     });
 
+    // Technique change (BMAD)
+    socket.on('brainstorm:technique-change', (payload: { technique: BrainstormTechnique; techniqueIndex: number; reason: string }) => {
+      console.log('[BS-WS] technique change:', payload.technique.name, payload.reason);
+      setTechnique(payload.technique, payload.techniqueIndex);
+    });
+
     return () => {
       socket.disconnect();
       socketRef.current = null;
@@ -503,6 +574,15 @@ export default function LiveBrainstormScreen() {
     socketRef.current?.emit('brainstorm:end', { brainstormId: id });
     setPhase('ended');
   }, [id, setPhase]);
+
+  // --- Request next technique (BMAD) ---
+  const handleNextTechnique = useCallback(() => {
+    if (isStreaming) return;
+    socketRef.current?.emit('brainstorm:action', {
+      brainstormId: id,
+      type: 'next_technique',
+    });
+  }, [id, isStreaming]);
 
   // --- Build chat data ---
   const chatData = useMemo(() => {
@@ -612,6 +692,16 @@ export default function LiveBrainstormScreen() {
               💡 {session?.idea || 'Brainstorm'}
             </Text>
             <PhaseBadge phase={phase} />
+            {isBmadSession && currentTechnique && (
+              <TechniqueIndicator
+                technique={currentTechnique}
+                index={currentTechIndex}
+                total={totalTechniques}
+              />
+            )}
+            {isBmadSession && ideaCount > 0 && (
+              <Text style={styles.ideaCounter}>💡 {ideaCount} ideas</Text>
+            )}
           </View>
           <Pressable onPress={handleEnd} hitSlop={12}>
             <Text style={styles.endText}>End</Text>
@@ -672,6 +762,11 @@ export default function LiveBrainstormScreen() {
           <Pressable style={styles.actionButton} onPress={handleContinue}>
             <Text style={styles.actionButtonText}>Continue</Text>
           </Pressable>
+          {isBmadSession && (
+            <Pressable style={styles.actionButton} onPress={handleNextTechnique}>
+              <Text style={styles.actionButtonText}>🔄 Next Tech</Text>
+            </Pressable>
+          )}
           <Pressable style={styles.actionButtonPrimary} onPress={handleSynthesize}>
             <Text style={styles.actionButtonTextPrimary}>✨ Synthesize</Text>
           </Pressable>
@@ -717,7 +812,7 @@ export default function LiveBrainstormScreen() {
       {isEnded && (
         <View style={[styles.endedBar, { paddingTop: Spacing.md, paddingBottom: Math.max(Spacing.md, insets.bottom) }]}>
           <Text style={styles.endedText}>Session ended</Text>
-          <Pressable style={styles.newButton} onPress={() => router.replace('/(main)/brainstorm-input')}>
+          <Pressable style={styles.newButton} onPress={() => router.replace('/(main)/brainstorm-setup')}>
             <Text style={styles.newButtonText}>New Brainstorm</Text>
           </Pressable>
         </View>
@@ -779,6 +874,11 @@ const styles = StyleSheet.create({
   },
   phaseBadgeTextActive: {
     color: Colors.accent.primary,
+  },
+  ideaCounter: {
+    fontSize: 11,
+    color: Colors.accent.primary,
+    marginTop: 2,
   },
 
   // Agent pills
