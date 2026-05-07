@@ -469,13 +469,22 @@ export class DebateService {
       active.wasLosing = true;
     }
 
+    // Save turn to DB (skip empty messages — e.g. LLM returned only <think/> tags)
+    const messageToSave = result.message?.trim() ?? '';
+    if (!messageToSave) {
+      // Don't persist empty turns — update turn counter but skip DB insert
+      const turnNumber = active.engine.getSessionState()?.turn ?? 0;
+      await this.debateRepo.update(id, { current_turn: turnNumber });
+      return result;
+    }
+
     // Save turn to DB
     const turnNumber = active.engine.getSessionState()?.turn ?? 0;
     const turnEntity = this.turnRepo.create({
       debate_id: id,
       agent_id: result.agent?.name ? (active.agentDbIds.get(result.agent.name) ?? null) : null,
       turn_number: turnNumber,
-      content: result.message ?? '',
+      content: messageToSave,
       turn_type: result.type === 'auto_attack' ? 'auto_attack'
         : result.type === 'last_stand' ? 'last_stand'
         : 'agent',
@@ -666,13 +675,22 @@ export class DebateService {
           active.wasLosing = true;
         }
 
+        // Save turn to DB (skip empty messages — e.g. LLM returned only <think/> tags)
+        const streamMsgToSave = finalResult.message?.trim() ?? '';
+        if (!streamMsgToSave) {
+          // Don't persist empty turns — update turn counter but skip DB insert
+          const turnNumber = active.engine.getSessionState()?.turn ?? 0;
+          await this.debateRepo.update(id, { current_turn: turnNumber });
+          return; // already streamed, nothing more to do
+        }
+
         // Save turn to DB
         const turnNumber = active.engine.getSessionState()?.turn ?? 0;
         const turnEntity = this.turnRepo.create({
           debate_id: id,
           agent_id: finalResult.agent?.name ? (active.agentDbIds.get(finalResult.agent.name) ?? null) : null,
           turn_number: turnNumber,
-          content: finalResult.message ?? '',
+          content: streamMsgToSave,
       turn_type: finalResult.type === 'auto_attack' ? 'auto_attack'
         : finalResult.type === 'last_stand' ? 'last_stand'
         : 'agent',

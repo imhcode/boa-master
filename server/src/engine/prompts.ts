@@ -333,6 +333,18 @@ export function parseLLMResponse(raw: string): LLMResponse {
   // Strip any <think reason="...">...</think blocks (chain-of-thought) before parsing
   let cleaned = raw.replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '').trim();
 
+  // Reject clearly empty responses early — the caller can retry
+  if (!cleaned) {
+    return {
+      message: '',
+      emotion: 'neutral',
+      targets: [],
+      argumentStrength: 'medium',
+      mentions: [],
+      intent: 'neutral',
+    };
+  }
+
   // Try direct parse first
   try {
     const parsed = JSON.parse(cleaned);

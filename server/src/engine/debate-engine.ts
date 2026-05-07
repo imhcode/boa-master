@@ -1089,7 +1089,13 @@ export class DebateEngine {
     const conversationMessages = this.buildConversationMessages();
 
     const raw = await this.llm.generate(turnPrompt, systemPrompt, conversationMessages);
-    const parsed = parseLLMResponse(raw);
+    let parsed = parseLLMResponse(raw);
+
+    // Retry once if LLM returned empty content (e.g. <think/> tags only)
+    if (!parsed.message.trim()) {
+      const retryRaw = await this.llm.generate(turnPrompt, systemPrompt, conversationMessages);
+      parsed = parseLLMResponse(retryRaw);
+    }
 
     return {
       ...parsed,
