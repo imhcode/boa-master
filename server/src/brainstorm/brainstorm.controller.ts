@@ -13,6 +13,7 @@ import { Public } from '../auth/public.decorator';
 import { BrainstormService, StartBrainstormBody, BrainstormActionBody } from './brainstorm.service';
 import type { BrainstormStreamEvent } from '../engine/brainstorm-engine';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
+import { getAllTechniques, getAllCategories } from '../engine/technique-selector';
 
 @Controller('brainstorm')
 export class BrainstormController {
@@ -32,6 +33,19 @@ export class BrainstormController {
 
   private resolveUserRole(req: Request): 'guest' | 'user' | 'premium' {
     return (req.user as any)?.role ?? 'guest';
+  }
+
+  /**
+   * List available brainstorm techniques (BMAD).
+   * GET /brainstorm/techniques
+   */
+  @Public()
+  @Get('techniques')
+  getTechniques() {
+    return {
+      techniques: getAllTechniques(),
+      categories: getAllCategories(),
+    };
   }
 
   /**

@@ -1,0 +1,249 @@
+[
+  {
+    "id": "round-robin-building",
+    "name": "Round Robin Building",
+    "category": "collaborative",
+    "description": "Each participant builds on the previous person's idea in sequence, ensuring everyone contributes and ideas evolve through multiple perspectives.",
+    "facilitationPrompts": [
+      "Take the last idea shared and add one specific improvement or extension to it.",
+      "What would this idea look like if we combined it with the previous suggestion?",
+      "Build on the concept just mentioned — what's the next logical step?"
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "brainwriting",
+    "name": "Brainwriting",
+    "category": "collaborative",
+    "description": "Participants write down ideas silently before sharing, reducing social pressure and ensuring introverts contribute equally.",
+    "facilitationPrompts": [
+      "Write down 3 ideas silently — no judgment yet. Then share the most unexpected one.",
+      "What idea would you write down if no one was watching? Share that one.",
+      "Think of an idea that seems too simple to work. Write it down anyway."
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "scamper",
+    "name": "SCAMPER",
+    "category": "creative",
+    "description": "Systematically transform an idea through 7 lenses: Substitute, Combine, Adapt, Modify, Put to other use, Eliminate, Reverse.",
+    "facilitationPrompts": [
+      "What if we SUBSTITUTED a key component with something from a different industry?",
+      "COMBINE this idea with something from nature — what do you get?",
+      "ADAPT: What existing solution from another field could solve this problem?",
+      "MODIFY: What happens if we make this 10x bigger or 10x smaller?",
+      "PUT TO OTHER USE: Who else could benefit from this idea, unexpectedly?",
+      "ELIMINATE: What core assumption can we remove entirely?",
+      "REVERSE: What if we did the exact opposite of the current approach?"
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "random-entry",
+    "name": "Random Entry",
+    "category": "creative",
+    "description": "Force connections between the problem and a randomly chosen stimulus word or concept, triggering novel associations.",
+    "facilitationPrompts": [
+      "Pick a random object in the room. How does it connect to this problem?",
+      "If this idea were a color, what would it be? Now build from that color's associations.",
+      "Think of a completely unrelated industry. What would they do with this problem?"
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "five-whys",
+    "name": "Five Whys",
+    "category": "deep",
+    "description": "Drill into the root cause of a problem by asking 'why' five times in succession, each time going deeper.",
+    "facilitationPrompts": [
+      "Why does this problem exist? Now ask why again. And again. What's the root cause?",
+      "What's the deeper reason behind this challenge? Keep asking why until you hit the foundation.",
+      "The surface problem is obvious — but what's the 3rd-level cause nobody talks about?"
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "first-principles",
+    "name": "First Principles Thinking",
+    "category": "deep",
+    "description": "Strip away all assumptions and conventions, then rebuild from the most fundamental truths.",
+    "facilitationPrompts": [
+      "What are the absolute fundamental constraints here? Strip everything else away.",
+      "If you had zero knowledge of existing solutions, how would you approach this from scratch?",
+      "What assumptions is everyone making that might be wrong? Challenge the biggest one."
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "morphological-analysis",
+    "name": "Morphological Analysis",
+    "category": "structured",
+    "description": "Break the problem into key dimensions, list options for each, then systematically combine them to discover novel configurations.",
+    "facilitationPrompts": [
+      "What are the 3-4 key dimensions of this problem? List 3 options for each dimension.",
+      "If we mixed option A from dimension 1 with option C from dimension 2, what emerges?",
+      "What combination of dimensions has nobody tried yet?"
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "six-thinking-hats",
+    "name": "Six Thinking Hats",
+    "category": "structured",
+    "description": "Examine the idea from 6 distinct perspectives: Facts (White), Emotions (Red), Risks (Black), Benefits (Yellow), Creativity (Green), Process (Blue).",
+    "facilitationPrompts": [
+      "WHITE HAT: What are the pure facts and data points about this idea?",
+      "RED HAT: What's your gut feeling about this? No justification needed.",
+      "BLACK HAT: What could go catastrophically wrong? Be the devil's advocate.",
+      "YELLOW HAT: What's the best-case scenario? Why might this succeed brilliantly?",
+      "GREEN HAT: What's a wild alternative nobody has considered yet?",
+      "BLUE HAT: How should we organize our thinking about this problem?"
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "role-storming",
+    "name": "Role Storming",
+    "category": "theatrical",
+    "description": "Adopt a specific persona (real or fictional) and brainstorm from their unique perspective and expertise.",
+    "facilitationPrompts": [
+      "If Elon Musk were tackling this, what would his first move be?",
+      "A 10-year-old child would solve this how? No technical knowledge assumed.",
+      "What would a medieval craftsperson do with this challenge?"
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "reverse-brainstorming",
+    "name": "Reverse Brainstorming",
+    "category": "theatrical",
+    "description": "Instead of solving the problem, figure out how to cause it. Then reverse the solutions to find fixes.",
+    "facilitationPrompts": [
+      "How would we GUARANTEE this project fails? List every way to sabotage it.",
+      "What's the worst possible version of this idea? Now flip each problem into an opportunity.",
+      "If you wanted to make this situation worse, what would you do? Reverse those actions."
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "worst-idea-first",
+    "name": "Worst Idea First",
+    "category": "wild",
+    "description": "Deliberately generate the worst possible ideas first, then extract valuable elements or reverse them into good ideas.",
+    "facilitationPrompts": [
+      "What's the absolute WORST idea for this? Now find one thing in it that's actually useful.",
+      "Propose an idea that would get you fired. What's the seed of brilliance in it?",
+      "What would make this idea illegal? Can we extract something groundbreaking from that?"
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "moonshot-thinking",
+    "name": "Moonshot Thinking",
+    "category": "wild",
+    "description": "Start with a 10x improvement goal instead of 10%, then work backward to find radical solutions.",
+    "facilitationPrompts": [
+      "What would a 10x improvement look like here? Not 10% better — 10 TIMES better.",
+      "If money and technology were no object, what's the most ambitious possible solution?",
+      "What would this look like in 50 years? Bring that future back to today."
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "assumption-reversal",
+    "name": "Assumption Reversal",
+    "category": "introspective",
+    "description": "List all assumptions about the problem, then systematically reverse each one and explore the implications.",
+    "facilitationPrompts": [
+      "List 3 assumptions everyone holds about this. Now reverse each one — what world opens up?",
+      "What if the opposite of what we believe is actually true? What changes?",
+      "What 'obvious truth' about this problem should we question first?"
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "guided-imagery",
+    "name": "Guided Imagery",
+    "category": "introspective",
+    "description": "Use vivid mental visualization to explore the problem space through sensory and emotional landscapes.",
+    "facilitationPrompts": [
+      "Close your eyes. Imagine this problem is already solved perfectly. What does that world look like?",
+      "If this idea were a place, what would it feel like to walk through it?",
+      "Picture the ideal end state in vivid detail. Now trace the path backward to today."
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "nature-analogies",
+    "name": "Nature Analogies",
+    "category": "biomimetic",
+    "description": "Look to biological systems and natural processes for solutions — evolution has solved many problems already.",
+    "facilitationPrompts": [
+      "How does nature solve this type of problem? What organism has already figured it out?",
+      "What would a forest ecosystem do with this challenge? Think in cycles and symbiosis.",
+      "Which animal's survival strategy could inspire a solution here?"
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "bio-inspired-design",
+    "name": "Bio-Inspired Design",
+    "category": "biomimetic",
+    "description": "Apply specific biological mechanisms (like spiral growth, swarm intelligence, or metamorphosis) as design patterns.",
+    "facilitationPrompts": [
+      "How could swarm intelligence (like ants or bees) organize this differently?",
+      "What if this system evolved like a living organism — growing, adapting, self-healing?",
+      "Apply the concept of metamorphosis: what's the caterpillar stage, and what's the butterfly?"
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "paradoxical-thinking",
+    "name": "Paradoxical Thinking",
+    "category": "quantum",
+    "description": "Embrace contradictions and paradoxes — hold two opposing ideas simultaneously and find the synthesis.",
+    "facilitationPrompts": [
+      "What's the core paradox in this problem? Can both sides be true simultaneously?",
+      "Embrace the contradiction: what if the obstacle IS the solution?",
+      "Where do two opposing forces meet? That tension point is where innovation lives."
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "superposition",
+    "name": "Superposition Thinking",
+    "category": "quantum",
+    "description": "Consider multiple mutually exclusive possibilities as simultaneously valid, then observe which collapses into reality.",
+    "facilitationPrompts": [
+      "What if BOTH options A and B are correct at the same time? What does that world look like?",
+      "Keep 3 contradictory possibilities open simultaneously. What's the meta-pattern connecting them?",
+      "Don't decide yet — what insights emerge from holding all possibilities in suspension?"
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "cultural-analogy",
+    "name": "Cultural Analogy",
+    "category": "cultural",
+    "description": "Draw inspiration from how different cultures, traditions, and societies approach similar challenges.",
+    "facilitationPrompts": [
+      "How would a Japanese approach differ from a Brazilian one? What can we learn from each?",
+      "What indigenous wisdom could apply to this modern problem?",
+      "If this problem existed in 3 different cultures, what would the 3 solutions look like?"
+    ],
+    "isDefault": true
+  },
+  {
+    "id": "historical-parallel",
+    "name": "Historical Parallel",
+    "category": "cultural",
+    "description": "Find historical moments that mirror the current challenge and extract lessons from how they unfolded.",
+    "facilitationPrompts": [
+      "When has humanity faced a similar challenge before? What happened and what can we learn?",
+      "What historical invention or movement went through a comparable journey?",
+      "What would a historian in 100 years say about how we should handle this?"
+    ],
+    "isDefault": true
+  }
+]
