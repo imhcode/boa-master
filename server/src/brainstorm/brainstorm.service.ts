@@ -298,6 +298,18 @@ export class BrainstormService {
         };
         break;
       }
+      case 'next_technique': {
+        // BMAD: switch to next brainstorm technique
+        const result = engine.nextTechnique();
+        yield {
+          type: 'technique_change' as const,
+          oldTechnique: result.oldTechnique,
+          newTechnique: result.newTechnique,
+          ideaCount: engine.getSession()?.ideaCount,
+          currentTechnique: engine.getCurrentTechnique(),
+        } as BrainstormStreamEvent;
+        break;
+      }
     }
   }
 
