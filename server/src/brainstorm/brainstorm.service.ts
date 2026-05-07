@@ -174,6 +174,10 @@ export class BrainstormService {
       })),
       phase: engine.getPhase(),
       maxTurns: session.maxTurns,
+      // BMAD fields
+      approach: dto.approach,
+      selectedTechniques: techniques,
+      currentTechniqueIndex: session.currentTechniqueIndex ?? 0,
     };
   }
 

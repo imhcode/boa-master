@@ -9,7 +9,7 @@ import type {
   BrainstormTechniqueCategory,
 } from '../types/brainstorm.types';
 
-import * as techniqueLibrary from './technique-library.json';
+import techniqueLibrary from './technique-library.json';
 
 const ALL_TECHNIQUES: BrainstormTechnique[] = techniqueLibrary as BrainstormTechnique[];
 
