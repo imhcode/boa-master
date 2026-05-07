@@ -9,7 +9,10 @@ import type {
   BrainstormAgentRole,
   BrainstormTurn,
   BrainstormOutputSection,
+  BrainstormTechnique,
+  BrainstormDomain,
 } from '../types/brainstorm.types';
+import { BRAINSTORM_DOMAINS } from '../types/brainstorm.types';
 import type { PersonaConfig } from '../data/personas';
 
 // ── Response format from LLM ──
@@ -33,8 +36,14 @@ export interface BrainstormPromptContext {
   language: 'id' | 'en';
   turnCount: number;
   maxTurns: number;
-  pendingReplies?: string[];     // agents that mentioned this agent but haven't been replied to
-  lastUserMessage?: string;      // the user's most recent message (topic anchor)
+  pendingReplies?: string[];
+  lastUserMessage?: string;
+  // BMAD additions
+  currentTechnique?: BrainstormTechnique;
+  ideaCount?: number;
+  ideaDomains?: BrainstormDomain[];
+  coachingCycle?: number;
+  isBmadMode?: boolean;
 }
 
 // ── Role instructions ──
@@ -99,7 +108,21 @@ export function buildBrainstormSystemPrompt(
     ? '\nThis is the OPENING phase — introduce yourself briefly, acknowledge the idea, and start exploring it.'
     : phase === 'discussion'
     ? '\nWe are in DISCUSSION phase — build on what others have said or explore new angles.'
+    : phase === 'exploration'
+    ? '\nWe are in EXPLORATION phase — diverge! Generate as many ideas as possible. No judgment yet.'
+    : phase === 'pattern_recognition'
+    ? '\nWe are in PATTERN RECOGNITION phase — look for connections between ideas. Find themes and clusters.'
+    : phase === 'development'
+    ? '\nWe are in DEVELOPMENT phase — refine the top ideas. Add depth, feasibility, and action plans.'
     : '';
+
+  // BMAD: technique-specific instructions
+  const techniqueSection = context.currentTechnique
+    ? `\n## Active Technique: ${context.currentTechnique.name}\n${context.currentTechnique.description}\n\nUse this technique's facilitation prompts to guide your response:\n${context.currentTechnique.facilitationPrompts.map((p, i) => `${i + 1}. "${p}"`).join('\n')}`
+    : '';
+
+  // BMAD: anti-bias domain pivot instruction
+  const antiBiasSection = buildAntiBiasPrompt(context.ideaDomains, context.ideaCount);
 
   return `You are ${persona.name}. ${persona.title ?? ''}.
 
@@ -140,7 +163,8 @@ ${langInstruction}${phaseContext}
 - This is a COLLABORATIVE brainstorm, NOT a debate
 - There are no winners or losers
 - The goal is to enrich the idea together
-- Be specific and actionable, not vague`;
+- Be specific and actionable, not vague
+${techniqueSection}${antiBiasSection}`;
 }
 
 // ── Build Turn Prompt ──
@@ -184,11 +208,25 @@ export function buildBrainstormTurnPrompt(context: BrainstormPromptContext): str
   let phaseHint = '';
   if (phase === 'opening') {
     phaseHint = 'Start by introducing your perspective on the topic.';
-  } else if (phase === 'discussion' && turnCount >= maxTurns - 4) {
+  } else if (phase === 'exploration') {
+    phaseHint = 'DIVERGE — generate as many ideas as possible. No judgment. Build on the current technique.';
+  } else if (phase === 'pattern_recognition') {
+    phaseHint = 'Find CONNECTIONS between the ideas generated so far. Cluster related ideas. Identify emerging themes.';
+  } else if (phase === 'development') {
+    phaseHint = 'CONVERGE — pick the most promising ideas and add depth. Make them specific and actionable.';
+  } else if ((phase === 'discussion' || phase === 'synthesizing') && turnCount >= maxTurns - 4) {
     phaseHint = 'We are nearing the end. Start wrapping up your key points.';
   } else {
     phaseHint = 'Continue the discussion — build on what was just said, question it, or innovate from it.';
   }
+
+  // BMAD: coaching cycle prompt
+  const coachingSection = buildCoachingPrompt(context.currentTechnique, context.coachingCycle, phase);
+
+  // BMAD: technique-specific turn instruction
+  const techniqueTurnHint = context.currentTechnique
+    ? `\n## Technique in Use: ${context.currentTechnique.name}\nApply this technique now. Pick one of these facilitation prompts and respond to it:\n${context.currentTechnique.facilitationPrompts.slice(0, 2).map((p, i) => `${i + 1}. "${p}"`).join('\n')}`
+    : '';
 
   // User's original message anchor (if available)
   const userAnchor = lastUserMessage
@@ -208,6 +246,8 @@ ${userAnchor}
 ${replyInstruction}
 
 ${phaseHint}
+${techniqueTurnHint}
+${coachingSection}
 
 Remember: Tie everything back to the core topic "${topic}". Do not drift.`;
 }
@@ -312,6 +352,176 @@ ${langNote}
 
 Output as a valid JSON array of strings (no markdown, no code fences):
 ["revised item 1", "revised item 2", ...]`;
+}
+
+// ── BMAD: Anti-Bias Domain Pivot Prompt ──
+
+function buildAntiBiasPrompt(ideaDomains?: BrainstormDomain[], ideaCount?: number): string {
+  if (!ideaDomains || ideaCount === undefined || ideaCount === 0) return '';
+
+  // Every 10 ideas, force a domain pivot
+  if (ideaCount > 0 && ideaCount % 10 === 0) {
+    // Find least-used domains
+    const domainCounts: Record<string, number> = {};
+    for (const d of BRAINSTORM_DOMAINS) {
+      domainCounts[d] = 0;
+    }
+    for (const d of ideaDomains) {
+      domainCounts[d] = (domainCounts[d] ?? 0) + 1;
+    }
+
+    const sorted = Object.entries(domainCounts).sort((a, b) => a[1] - b[1]);
+    const neglected = sorted.slice(0, 2).map(([d]) => d);
+
+    return `
+
+## ⚠️ ANTI-BIAS PIVOT REQUIRED (Idea #${ideaCount})
+You've generated ${ideaCount} ideas so far. The group is falling into a thinking pattern.
+FORCE a domain pivot — explore ideas from these NEGLECTED perspectives:
+${neglected.map(d => `- ${formatDomainName(d as BrainstormDomain)} (${domainCounts[d]} ideas so far)`).join('\n')}
+Break out of the current groove. Think from a completely different angle.`;
+  }
+
+  // Gentle reminder every 5 ideas
+  if (ideaCount % 5 === 0 && ideaCount % 10 !== 0) {
+    return `
+
+## Domain Diversity Reminder (Idea #${ideaCount})
+You've generated ${ideaCount} ideas. Make sure you're exploring diverse perspectives, not just the obvious angles.`;
+  }
+
+  return '';
+}
+
+function formatDomainName(domain: BrainstormDomain): string {
+  const names: Record<BrainstormDomain, string> = {
+    ux: 'UX / User Experience',
+    technical: 'Technical / Engineering',
+    business: 'Business / Strategy',
+    edge_cases: 'Edge Cases / Unusual Scenarios',
+    social_impact: 'Social Impact / Ethics',
+    physics: 'Physical / Real-world Constraints',
+    emotional: 'Emotional / Psychological',
+    strategic: 'Strategic / Long-term',
+  };
+  return names[domain] ?? domain;
+}
+
+// ── BMAD: Coaching Cycle Prompt ──
+
+function buildCoachingPrompt(
+  technique?: BrainstormTechnique,
+  coachingCycle?: number,
+  phase?: string,
+): string {
+  if (!technique || coachingCycle === undefined) return '';
+
+  const cycleInTechnique = coachingCycle % 4;
+
+  switch (cycleInTechnique) {
+    case 0:
+      // Provocative question
+      return `
+## Coaching: Provocative Question
+Ask a thought-provoking question that challenges assumptions about the current idea. Make it specific and uncomfortable.`;
+
+    case 1:
+      // Deep dive
+      return `
+## Coaching: Deep Dive
+The user or another agent raised something interesting. DIG DEEPER into it. Ask follow-up questions that reveal hidden connections or assumptions.`;
+
+    case 2:
+      // Build + Connect
+      return `
+## Coaching: Build & Connect
+Take the most promising thread and BUILD on it. Connect it to other ideas already generated. Show how it relates to the bigger picture.`;
+
+    case 3:
+      // Energy check
+      return `
+## Coaching: Energy Check
+We've been exploring for a while. Briefly assess: Are we making progress? Should we pivot to a new technique or go deeper? Suggest a direction change if the current path feels stale.`;
+
+    default:
+      return '';
+  }
+}
+
+// ── BMAD: Enhanced Synthesis Prompt ──
+
+export function buildEnhancedSynthesisPrompt(
+  topic: string,
+  focus: string | undefined,
+  conversation: BrainstormTurn[],
+  language: 'id' | 'en',
+  techniquesUsed: string[],
+  ideaCount: number,
+  domainDistribution: Partial<Record<BrainstormDomain, number>>,
+): string {
+  const conversationText = conversation
+    .map(t => {
+      const prefix = t.role === 'user'
+        ? 'User'
+        : `${t.agentName} (${t.agentRole})`;
+      const techTag = t.techniqueId ? ` [technique: ${t.techniqueId}]` : '';
+      return `${prefix}${techTag}: ${t.content}`;
+    })
+    .join('\n');
+
+  const langNote = language === 'id'
+    ? 'Generate the output in Bahasa Indonesia.'
+    : 'Generate the output in English.';
+
+  const techniquesSection = techniquesUsed.length > 0
+    ? `\nTechniques used: ${techniquesUsed.join(', ')}`
+    : '';
+
+  const domainSection = Object.keys(domainDistribution).length > 0
+    ? `\nDomain distribution: ${Object.entries(domainDistribution).map(([d, c]) => `${d}: ${c}`).join(', ')}`
+    : '';
+
+  return `Given this brainstorm conversation about "${topic}"${focus ? ` (focus: ${focus})` : ''}:
+
+${conversationText}
+
+Total ideas generated: ${ideaCount}${techniquesSection}${domainSection}
+
+Generate an ENHANCED structured brainstorm output as valid JSON (no markdown, no code fences).
+${langNote}
+
+Required format:
+{
+  "summary": "2-3 sentence overview of the brainstorm discussion",
+  "thematicClusters": [
+    {"theme": "Cluster name", "ideas": ["idea 1", "idea 2"], "connections": ["how they relate"]}
+  ],
+  "topIdeas": ["top idea 1", "top idea 2", "top idea 3"],
+  "quickWins": ["easy win 1", "easy win 2"],
+  "breakthroughs": ["novel concept 1", "novel concept 2"],
+  "strengths": ["strength 1", "strength 2", "strength 3"],
+  "weaknesses": ["weakness 1", "weakness 2"],
+  "opportunities": ["opportunity 1", "opportunity 2"],
+  "risks": ["risk 1", "risk 2"],
+  "suggestions": ["suggestion 1", "suggestion 2", "suggestion 3"],
+  "unansweredQuestions": ["question 1", "question 2"],
+  "actionPlans": [
+    {"idea": "idea description", "nextSteps": ["step 1", "step 2"], "timeline": "1-2 weeks", "priority": "high"}
+  ],
+  "nextSteps": ["step 1", "step 2", "step 3"],
+  "techniquesUsed": ["technique 1", "technique 2"],
+  "totalIdeasGenerated": ${ideaCount},
+  "domainDistribution": ${JSON.stringify(domainDistribution)}
+}
+
+Rules:
+- thematicClusters: 3-5 clusters, each with 2-4 related ideas
+- topIdeas: exactly 3 — the most impactful ideas from the session
+- quickWins: 2-3 ideas that are easy to implement immediately
+- breakthroughs: 1-2 novel/unexpected concepts that emerged
+- actionPlans: 2-3 plans with concrete next steps and realistic timelines
+- Be specific and actionable — no vague statements
+- Base everything on the conversation above`;
 }
 
 // ── Parse LLM response ──
