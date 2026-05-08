@@ -38,7 +38,9 @@ import { applyMutualInfluence, checkCoalition, applyCoalitionAttack } from './in
 import { updateHR, spikeHR } from './heart-rate';
 
 import type { LLMConfig, LLMClient } from './llm-client';
-import { createLLMClient } from './llm-client';
+
+import { createResilientLLMClient } from './resilient-llm';
+import type { ResilientLLMConfig } from './resilient-llm';
 
 import type { PersonaConfig } from '../data/personas';
 import { PERSONAS } from '../data/personas';
@@ -93,7 +95,17 @@ export class DebateEngine {
 
   constructor(config: DebateEngineConfig) {
     this.engineConfig = config.engine ?? DEFAULT_ENGINE_CONFIG;
-    this.llm = createLLMClient(LLM_CONFIG);
+    const resilientConfig: ResilientLLMConfig = {
+      llm: LLM_CONFIG,
+      primaryModel: LLM_CONFIG.model,
+      fallbackModel1: LLM_CONFIG.fallbackModels[0] ?? 'glm-5.1',
+      fallbackModel2: LLM_CONFIG.fallbackModels[1] ?? 'glm-5',
+      timeoutMs: 15000,
+      retryCount: 1,
+      circuitBreakerThreshold: 3,
+      circuitBreakerResetMs: 300000,
+    };
+    this.llm = createResilientLLMClient(resilientConfig);
   }
 
   // ── Init ──
