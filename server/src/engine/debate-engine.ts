@@ -1081,6 +1081,49 @@ export class DebateEngine {
 
   // ── Private: Generate Agent Response via LLM ──
 
+  // ── Private: Generate Agent Response via LLM (with retry on parse failure) ──
+
+  /**
+   * Generate LLM response with retry on parse failure.
+   * If parseLLMResponse returns empty/invalid, retries with stricter prompt.
+   * Code-layer retry — no LLM decision involved.
+   */
+  private async generateWithRetry(
+    turnPrompt: string,
+    systemPrompt: string,
+    conversationMessages: Array<{ role: 'user' | 'assistant'; content: string }> | undefined,
+    maxAttempts: number = 3,
+  ): Promise<{ parsed: LLMResponse; raw: string }> {
+    let currentPrompt = turnPrompt;
+    let lastParsed = parseLLMResponse('');
+    let lastRaw = '';
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const raw = await this.llm.generate(currentPrompt, systemPrompt, conversationMessages);
+      const parsed = parseLLMResponse(raw);
+      lastParsed = parsed;
+      lastRaw = raw;
+
+      // Valid response: has actual message content (not just defaults)
+      if (parsed.message && parsed.message.trim().length > 5) {
+        if (attempt > 0) {
+          console.warn(`[ControlFlow] LLM retry succeeded on attempt ${attempt + 1}`);
+        }
+        return { parsed, raw };
+      }
+
+      // On retry, append stricter hint to prompt
+      if (attempt < maxAttempts - 1) {
+        console.warn(`[ControlFlow] LLM response invalid (attempt ${attempt + 1}/${maxAttempts}), retrying...`);
+        currentPrompt = turnPrompt + '\n\n[CRITICAL: You MUST respond with valid JSON only. No text before or after the JSON object. Format: {"message":"...","emotion":"...","targets":[],"argumentStrength":"medium","mentions":[],"intent":"neutral"}]';
+      }
+    }
+
+    // All retries exhausted — return last attempt (degraded)
+    console.warn(`[ControlFlow] All ${maxAttempts} LLM attempts failed, using degraded response`);
+    return { parsed: lastParsed, raw: lastRaw };
+  }
+
   private async generateAgentResponse(agent: AgentState): Promise<AgentResponse> {
     if (!this.state) throw new Error('Engine not initialized');
 
@@ -1103,14 +1146,7 @@ export class DebateEngine {
     const turnPrompt = buildTurnPrompt(persona, context);
     const conversationMessages = this.buildConversationMessages();
 
-    const raw = await this.llm.generate(turnPrompt, systemPrompt, conversationMessages);
-    let parsed = parseLLMResponse(raw);
-
-    // Retry once if LLM returned empty content (e.g. <think/> tags only)
-    if (!parsed.message.trim()) {
-      const retryRaw = await this.llm.generate(turnPrompt, systemPrompt, conversationMessages);
-      parsed = parseLLMResponse(retryRaw);
-    }
+    const { parsed, raw } = await this.generateWithRetry(turnPrompt, systemPrompt, conversationMessages);
 
     return {
       ...parsed,
@@ -1146,8 +1182,7 @@ export class DebateEngine {
     const turnPrompt = buildTurnPrompt(persona, context);
     const conversationMessages = this.buildConversationMessages();
 
-    const raw = await this.llm.generate(turnPrompt, systemPrompt, conversationMessages);
-    const parsed = parseLLMResponse(raw);
+    const { parsed, raw } = await this.generateWithRetry(turnPrompt, systemPrompt, conversationMessages);
 
     const awarenessResp: AgentMessageWithAwareness = {
       ...parsed,
@@ -1207,8 +1242,7 @@ export class DebateEngine {
     const attackPrompt = buildAutoAttackPrompt(persona, attackType, context);
     const conversationMessages = this.buildConversationMessages();
 
-    const raw = await this.llm.generate(attackPrompt, systemPrompt, conversationMessages);
-    const parsed = parseLLMResponse(raw);
+    const { parsed } = await this.generateWithRetry(attackPrompt, systemPrompt, conversationMessages);
     return parsed.message;
   }
 
@@ -1236,8 +1270,7 @@ export class DebateEngine {
     const standPrompt = buildLastStandPrompt(persona, standType, context);
     const conversationMessages = this.buildConversationMessages();
 
-    const raw = await this.llm.generate(standPrompt, systemPrompt, conversationMessages);
-    const parsed = parseLLMResponse(raw);
+    const { parsed } = await this.generateWithRetry(standPrompt, systemPrompt, conversationMessages);
     return parsed.message;
   }
 
