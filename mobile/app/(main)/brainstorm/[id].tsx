@@ -26,6 +26,7 @@ import { useAuthStore } from '../../../src/store/authStore';
 import { useBrainstormStore } from '../../../src/store/brainstormStore';
 import { useUIStore } from '../../../src/store/uiStore';
 import { apiClient } from '../../../src/utils/api';
+import MarkdownText from '../../../src/components/MarkdownText';
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
 import Typography from '../../../src/theme/typography';
@@ -254,12 +255,9 @@ function ChatMessage({
           {!isUser && !isSynthesis && (
             <Text style={styles.agentName}>{turn.agentName}</Text>
           )}
-          <Text style={[styles.messageText, isUser && styles.userMessageText]}>
+          <MarkdownText isUser={isUser} isStreaming={isStreaming}>
             {turn.message}
-          </Text>
-          {isStreaming && (
-            <Text style={styles.streamingCursor}>▊</Text>
-          )}
+          </MarkdownText>
         </View>
       </View>
     </View>
