@@ -43,6 +43,7 @@ import type { LLMConfig, LLMClient } from './llm-client';
 
 import { createResilientLLMClient } from './resilient-llm';
 import type { ResilientLLMConfig } from './resilient-llm';
+import { EngineMetrics } from './engine-metrics';
 
 import type { PersonaConfig } from '../data/personas';
 import { PERSONAS } from '../data/personas';
@@ -95,6 +96,7 @@ export class DebateEngine {
   private concurrentConfig: ConcurrentConfig = DEFAULT_CONCURRENT_CONFIG;
   private mentionCooldowns: Map<string, number> = new Map();
   private audit = new StateAuditTrail();
+  private metrics = new EngineMetrics();
 
   constructor(config: DebateEngineConfig) {
     this.engineConfig = config.engine ?? DEFAULT_ENGINE_CONFIG;
@@ -1079,6 +1081,10 @@ export class DebateEngine {
     return this.state !== null;
   }
 
+  getMetrics() {
+    return this.metrics.getSnapshot();
+  }
+
   // ── Private: Generate Agent Response via LLM ──
 
   // ── Private: Generate Agent Response via LLM (with retry on parse failure) ──
@@ -1099,21 +1105,30 @@ export class DebateEngine {
     let lastRaw = '';
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const startMs = Date.now();
       const raw = await this.llm.generate(currentPrompt, systemPrompt, conversationMessages);
+      const latencyMs = Date.now() - startMs;
       const parsed = parseLLMResponse(raw);
       lastParsed = parsed;
       lastRaw = raw;
 
+      // Record LLM call metrics
+      const isValid = parsed.message && parsed.message.trim().length > 5;
+      this.metrics.recordLLMCall(1, latencyMs, true);
+
       // Valid response: has actual message content (not just defaults)
-      if (parsed.message && parsed.message.trim().length > 5) {
+      if (isValid) {
         if (attempt > 0) {
           console.warn(`[ControlFlow] LLM retry succeeded on attempt ${attempt + 1}`);
+          this.metrics.recordLLMRetry();
         }
+        this.metrics.recordResponseValidation(true, attempt + 1, 0);
         return { parsed, raw };
       }
 
-      // On retry, append stricter hint to prompt
+      // Record retry for invalid response
       if (attempt < maxAttempts - 1) {
+        this.metrics.recordLLMRetry();
         console.warn(`[ControlFlow] LLM response invalid (attempt ${attempt + 1}/${maxAttempts}), retrying...`);
         currentPrompt = turnPrompt + '\n\n[CRITICAL: You MUST respond with valid JSON only. No text before or after the JSON object. Format: {"message":"...","emotion":"...","targets":[],"argumentStrength":"medium","mentions":[],"intent":"neutral"}]';
       }
@@ -1121,6 +1136,7 @@ export class DebateEngine {
 
     // All retries exhausted — return last attempt (degraded)
     console.warn(`[ControlFlow] All ${maxAttempts} LLM attempts failed, using degraded response`);
+    this.metrics.recordResponseValidation(false, maxAttempts, 0);
     return { parsed: lastParsed, raw: lastRaw };
   }
 
@@ -1408,8 +1424,11 @@ export class DebateEngine {
 
     if (!canTransition(currentPhase, newPhase)) {
       console.warn(`[Engine] Invalid phase transition blocked: ${currentPhase} → ${newPhase} (reason: ${reason})`);
+      this.metrics.recordStateTransition(false);
       return;
     }
+
+    this.metrics.recordStateTransition(true);
 
     this.audit.record(currentPhase, newPhase, reason, agentId, {
       tension: this.state.agents.map(a => ({ name: a.name, tension: a.tension, alignment: a.alignment })),
