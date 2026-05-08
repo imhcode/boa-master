@@ -327,6 +327,7 @@ export default function LiveBrainstormScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showSynthesis, setShowSynthesis] = useState(false);
+  const [partyMode, setPartyMode] = useState(false);
 
   const flatListRef = useRef<FlatList>(null);
   const inputRef = useRef<TextInput>(null);
@@ -463,6 +464,7 @@ export default function LiveBrainstormScreen() {
     socket.on('brainstorm:synthesis', (payload: SynthesisPayload) => {
       console.log('[BS-WS] synthesis done');
       setStreaming(false);
+      setPartyMode(false);
       setOutput(payload.output);
       setShowSynthesis(true);
       setPhase('revision');
@@ -482,6 +484,7 @@ export default function LiveBrainstormScreen() {
     socket.on('brainstorm:ended', () => {
       console.log('[BS-WS] ended');
       setStreaming(false);
+      setPartyMode(false);
       setPhase('ended');
     });
 
@@ -490,6 +493,18 @@ export default function LiveBrainstormScreen() {
       console.log('[BS-WS] batch done');
       setStreaming(false);
       setActiveAgent(null);
+    });
+
+    // Party mode status
+    socket.on('brainstorm:party:start', () => {
+      console.log('[BS-WS] party mode started');
+      setPartyMode(true);
+    });
+
+    socket.on('brainstorm:party:end', () => {
+      console.log('[BS-WS] party mode ended');
+      setPartyMode(false);
+      setStreaming(false);
     });
 
     // Technique change (BMAD)
@@ -520,6 +535,9 @@ export default function LiveBrainstormScreen() {
     const text = inputText.trim();
     if (!text || isStreaming) return;
 
+    // Disable party mode on user reply
+    setPartyMode(false);
+
     setInputText('');
     addUserTurn(text);
     inputRef.current?.blur();
@@ -536,6 +554,7 @@ export default function LiveBrainstormScreen() {
 
   // --- Request synthesize ---
   const handleSynthesize = useCallback(() => {
+    setPartyMode(false);
     socketRef.current?.emit('brainstorm:synthesize', {
       brainstormId: id,
     });
@@ -545,6 +564,9 @@ export default function LiveBrainstormScreen() {
   // --- Request continue ---
   const handleContinue = useCallback(() => {
     if (isStreaming) return;
+
+    // Disable party mode on manual continue
+    setPartyMode(false);
 
     // Show thinking state immediately
     setStreaming(true);
@@ -757,10 +779,40 @@ export default function LiveBrainstormScreen() {
       {/* Action buttons */}
       {!isEnded && !isSynthesizing && (
         <View style={[styles.actionRow, { paddingBottom: Math.max(Spacing.sm, insets.bottom) }]}>
-          <Pressable style={styles.actionButton} onPress={handleContinue}>
-            <Text style={styles.actionButtonText}>Continue</Text>
+          <Pressable
+            style={[
+              styles.actionButton,
+              partyMode && styles.actionButtonPartyActive,
+            ]}
+            onPress={() => {
+              const next = !partyMode;
+              setPartyMode(next);
+              if (next && !isStreaming) {
+                // Start party mode — server handles all agent turns
+                setStreaming(true);
+                setActiveAgent(null);
+                socketRef.current?.emit('brainstorm:party', { brainstormId: id });
+              } else if (!next) {
+                // Stop party mode — next batch:done will NOT auto-continue
+              }
+            }}
+            disabled={isStreaming && !partyMode}
+          >
+            <Text
+              style={[
+                styles.actionButtonText,
+                partyMode && styles.actionButtonTextPartyActive,
+              ]}
+            >
+              {partyMode ? '🛑 Stop' : '🎉 Party'}
+            </Text>
           </Pressable>
-          {isBmadSession && (
+          {!partyMode && (
+            <Pressable style={styles.actionButton} onPress={handleContinue}>
+              <Text style={styles.actionButtonText}>Continue</Text>
+            </Pressable>
+          )}
+          {isBmadSession && !partyMode && (
             <Pressable style={styles.actionButton} onPress={handleNextTechnique}>
               <Text style={styles.actionButtonText}>🔄 Next Tech</Text>
             </Pressable>
@@ -782,11 +834,13 @@ export default function LiveBrainstormScreen() {
             placeholder={
               isSynthesizing
                 ? '⏳ Synthesizing semua ide...'
-                : isStreaming
-                  ? activeAgentName
-                    ? `💬 ${activeAgentName} sedang mengetik...`
-                    : '🤔 Agent sedang berpikir...'
-                  : 'Reply atau tanya follow-up...'
+                : partyMode
+                  ? '🎉 Party mode — agents sedang berdiskusi otomatis...'
+                  : isStreaming
+                    ? activeAgentName
+                      ? `💬 ${activeAgentName} sedang mengetik...`
+                      : '🤔 Agent sedang berpikir...'
+                    : 'Reply atau tanya follow-up...'
             }
             placeholderTextColor={Colors.text.muted}
             editable={!isStreaming && !isSynthesizing}
@@ -1115,6 +1169,12 @@ const styles = StyleSheet.create({
     fontSize: Typography.fontSize.sm,
     fontWeight: '600' as '600',
     color: Colors.text.inverse,
+  },
+  actionButtonPartyActive: {
+    backgroundColor: '#e84393',
+  },
+  actionButtonTextPartyActive: {
+    color: '#ffffff',
   },
 
   // Input

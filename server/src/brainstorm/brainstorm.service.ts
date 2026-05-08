@@ -50,7 +50,7 @@ export class StartBrainstormBody {
 const DEFAULT_BRAINSTORM_AGENTS = ['the-architect', 'the-skeptic', 'the-visionary'];
 
 export class BrainstormActionBody {
-  type!: 'continue' | 'reply' | 'revise' | 'end' | 'next_technique';
+  type!: 'continue' | 'reply' | 'revise' | 'end' | 'next_technique' | 'party';
   text?: string;
   revision?: {
     section: BrainstormOutputSection;
@@ -312,6 +312,35 @@ export class BrainstormService {
           ideaCount: engine.getSession()?.ideaCount,
           currentTechnique: engine.getCurrentTechnique(),
         } as BrainstormStreamEvent;
+        break;
+      }
+
+      case 'party': {
+        // Party mode: loop all agents until technique completion or max turns
+        const maxPartyTurns = Math.min(
+          (engine.getSession()?.maxTurns ?? 20) - (engine.getSession()?.currentTurn ?? 0),
+          12,
+        );
+
+        for (let i = 0; i < maxPartyTurns; i++) {
+          const count = active.engine.getSession()?.agents.length && active.engine.getSession()!.agents.length >= 4 ? 2 : 1;
+          for await (const event of engine.generateMultiResponse(count)) {
+            if (event.type === 'agent_done') {
+              const session = engine.getSession();
+              if (session) {
+                const lastTurn = session.turns[session.turns.length - 1];
+                await this.saveTurnToDB(id, active.agentDbIds, lastTurn);
+              }
+            }
+            yield event;
+          }
+
+          const session = engine.getSession();
+          if (!session) break;
+          if (session.currentTurn >= session.maxTurns) break;
+
+          await new Promise(r => setTimeout(r, 100));
+        }
         break;
       }
     }

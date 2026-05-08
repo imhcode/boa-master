@@ -696,6 +696,30 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
     }
   }
 
+  @SubscribeMessage('brainstorm:party')
+  async handleBrainstormParty(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: BrainstormContinuePayload,
+  ) {
+    if (!payload?.brainstormId) {
+      client.emit('brainstorm:error', { message: 'brainstormId is required' });
+      return;
+    }
+
+    try {
+      client.emit('brainstorm:party:start', { brainstormId: payload.brainstormId });
+      await this.streamBrainstormAction(payload.brainstormId, {
+        type: 'party',
+      });
+    } catch (err) {
+      client.emit('brainstorm:error', {
+        message: err instanceof Error ? err.message : 'Failed to start party mode',
+      });
+    } finally {
+      client.emit('brainstorm:party:end', { brainstormId: payload.brainstormId });
+    }
+  }
+
   @SubscribeMessage('brainstorm:end')
   async handleBrainstormEnd(
     @ConnectedSocket() client: Socket,
@@ -724,7 +748,7 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
 
   private async streamBrainstormAction(
     brainstormId: string,
-    body: { type: 'continue' | 'reply' | 'revise' | 'end'; text?: string; revision?: any },
+    body: { type: 'continue' | 'reply' | 'revise' | 'end' | 'party'; text?: string; revision?: any },
   ): Promise<void> {
     // Mutex: prevent concurrent streams for the same session
     if (this.brainstormLocks.get(brainstormId)) {
