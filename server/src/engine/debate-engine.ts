@@ -10,6 +10,7 @@ import type {
   UserState,
   SessionState,
   DebateMode,
+  SessionPhase,
   MessageType,
   MessageStrength,
   Turn,
@@ -18,7 +19,8 @@ import type {
 import type { EngineConfig, TurnResult, EngineEvent, TurnContext, ActionEvent, StreamChunk } from './types';
 import { DEFAULT_ENGINE_CONFIG, TensionEventType, AlignmentEventType, generateId } from './types';
 
-import { createInitialState, applyEvent, shouldEndDebate, getState, getActiveAgents } from './state';
+import { createInitialState, applyEvent, shouldEndDebate, getState, getActiveAgents, canTransition } from './state';
+import { StateAuditTrail } from './state-audit';
 import { updateTension } from './tension';
 import { updateAlignment } from './alignment';
 import { calculateNextTurn } from './turn-order';
@@ -92,6 +94,7 @@ export class DebateEngine {
   private selfDiscussionTurns: number = 0;
   private concurrentConfig: ConcurrentConfig = DEFAULT_CONCURRENT_CONFIG;
   private mentionCooldowns: Map<string, number> = new Map();
+  private audit = new StateAuditTrail();
 
   constructor(config: DebateEngineConfig) {
     this.engineConfig = config.engine ?? DEFAULT_ENGINE_CONFIG;
@@ -1303,12 +1306,17 @@ export class DebateEngine {
           mode: alignmentResult.mode,
         };
       }),
+    };
+
+    // Set phase to user_turn via transition enforcement
+    this.state = {
+      ...this.state,
       session: {
         ...this.state.session,
         activeAgent: agent.id,
-        phase: 'user_turn' as const,
       },
     };
+    this.setPhase('user_turn', 'agent response complete', agent.id);
 
     // Apply mutual influence between agents
     this.state = {
@@ -1356,6 +1364,32 @@ export class DebateEngine {
     };
 
     this.turnHistory.push(turn);
+  }
+
+  // ── Private: Phase Management ──
+
+  private setPhase(newPhase: SessionPhase, reason: string = 'unspecified', agentId?: string): void {
+    if (!this.state) return;
+    const currentPhase = this.state.session.phase;
+    if (currentPhase === newPhase) return; // No-op for same phase
+
+    if (!canTransition(currentPhase, newPhase)) {
+      console.warn(`[Engine] Invalid phase transition blocked: ${currentPhase} → ${newPhase} (reason: ${reason})`);
+      return;
+    }
+
+    this.audit.record(currentPhase, newPhase, reason, agentId, {
+      tension: this.state.agents.map(a => ({ name: a.name, tension: a.tension, alignment: a.alignment })),
+    });
+
+    this.state = {
+      ...this.state,
+      session: {
+        ...this.state.session,
+        phase: newPhase,
+      },
+    };
+    console.debug(`[Engine] Phase: ${currentPhase} → ${newPhase} (${reason})`);
   }
 
   // ── Private: Check Special Events ──
