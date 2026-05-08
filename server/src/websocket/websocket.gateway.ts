@@ -564,9 +564,13 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
       const state = await this.brainstormService.getBrainstorm(payload.brainstormId);
       client.emit('brainstorm:state', state);
 
-      // Auto-generate opening message if phase is opening and no turns yet
+      // Auto-generate opening message if phase is active and no turns yet
       const stateAny = state as any;
-      if (stateAny.phase === 'opening' && (!stateAny.turns || stateAny.turns.length === 0)) {
+      const activePhases = ['opening', 'exploration', 'discussion'];
+      if (
+        activePhases.includes(stateAny.phase) &&
+        (!stateAny.turns || stateAny.turns.length === 0)
+      ) {
         await this.streamBrainstormAction(payload.brainstormId, { type: 'continue' });
       }
     } catch (err) {

@@ -412,6 +412,7 @@ export interface BrainstormTurn {
   techniqueId?: string;
   domain?: BrainstormDomain;
   isCoachingQuestion?: boolean;
+  isStreaming?: boolean;
 }
 
 export interface BrainstormSession {

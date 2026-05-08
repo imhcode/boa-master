@@ -118,12 +118,26 @@ export default function useBrainstormSocket({ brainstormId, events }: UseBrainst
       agentName: string;
       agentRole: BrainstormAgentRole;
     }) => {
-      setState((s) => ({
-        ...s,
-        isTyping: true,
-        typingAgent: data.agentName,
-        typingAgentRole: data.agentRole,
-      }));
+      setState((s) => {
+        // Push a streaming placeholder turn so chunks can append to it
+        const streamingTurn: BrainstormTurn = {
+          id: `streaming-${data.agentName}-${Date.now()}`,
+          role: 'agent',
+          agentName: data.agentName,
+          agentRole: data.agentRole,
+          message: '', // empty placeholder — chunks will append here
+          phase: s.phase,
+          timestamp: Date.now(),
+          isStreaming: true,
+        };
+        return {
+          ...s,
+          isTyping: true,
+          typingAgent: data.agentName,
+          typingAgentRole: data.agentRole,
+          turns: [...s.turns, streamingTurn],
+        };
+      });
     });
 
     // --- Agent message (streaming chunk) ---

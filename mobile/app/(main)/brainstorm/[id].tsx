@@ -430,10 +430,10 @@ export default function LiveBrainstormScreen() {
     });
 
     // Agent speaking
-    socket.on('brainstorm:agent:speaking', (payload: { name: string; role: string }) => {
-      console.log('[BS-WS] agent speaking:', payload.name);
+    socket.on('brainstorm:agent:speaking', (payload: { agentName: string; agentRole: string }) => {
+      console.log('[BS-WS] agent speaking:', payload.agentName);
       setStreaming(true);
-      setActiveAgent(payload.name);
+      setActiveAgent(payload.agentName);
     });
 
     // Agent chunk
