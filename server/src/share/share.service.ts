@@ -78,7 +78,7 @@ export class ShareService {
   /**
    * Resolve a share token — validate and increment view count.
    */
-  async resolveToken(token: string): Promise<SharedSession> {
+  async resolveToken(token: string, viewOnly = false): Promise<SharedSession> {
     const shared = await this.sharedSessionRepo.findOne({
       where: { token },
     });
