@@ -7,12 +7,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, router } from 'expo-router';
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { Clipboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Colors from '../../../src/theme/colors';
@@ -20,6 +22,7 @@ import Spacing from '../../../src/theme/spacing';
 import Typography from '../../../src/theme/typography';
 import { useDebateStore } from '../../../src/store/debateStore';
 import apiClient from '../../../src/utils/api';
+import { exportDebatePdf } from '../../../src/utils/debate-pdf';
 import type { AgentState, DebateSession } from '../../../src/types';
 
 import OutcomeBanner from '../../../src/components/OutcomeBanner';
@@ -187,6 +190,50 @@ export default function ResultScreen() {
     router.replace('/(main)/debate');
   }, []);
 
+  const handleExportPdf = useCallback(async () => {
+    if (!debate) return;
+    try {
+      const { result: res, agents: ags, turns: tns, idea } = debate;
+      await exportDebatePdf({
+        topic: idea,
+        mode: 'classic',
+        agents: ags.map((a) => ({
+          name: a.name,
+          role: a.mode,
+          tension: a.tension,
+          alignment: a.alignment,
+        })),
+        turnCount: tns.length,
+        score: res
+          ? {
+              logic: res.logic,
+              defense: res.defense,
+              consistency: res.consistency,
+              total: res.logic + res.defense + res.consistency,
+              xp: res.xp,
+              insights: res.insight as any,
+            }
+          : null,
+        highlights: res?.highlights,
+      });
+    } catch (err) {
+      Alert.alert('PDF Error', err instanceof Error ? err.message : 'Gagal export PDF');
+    }
+  }, [debate]);
+
+  const handleShareLink = useCallback(async () => {
+    if (!id) return;
+    try {
+      const { data } = await apiClient.post<{ shareUrl: string }>(`/share/debate/${id}`);
+      if (data.shareUrl) {
+        Clipboard.setString(data.shareUrl);
+        Alert.alert('Tautan Disalin', data.shareUrl);
+      }
+    } catch (err) {
+      Alert.alert('Gagal', err instanceof Error ? err.message : 'Gagal membuat tautan');
+    }
+  }, [id]);
+
   // --- Not found / Loading ---
   if (!debate?.result) {
     return (
@@ -351,11 +398,11 @@ export default function ResultScreen() {
           <Pressable style={styles.primaryButton} onPress={handleDebateAgain}>
             <Text style={styles.primaryButtonText}>Debate Again</Text>
           </Pressable>
-          <Pressable
-            style={styles.secondaryButton}
-            onPress={() => {/* placeholder */}}
-          >
-            <Text style={styles.secondaryButtonText}>Share Result</Text>
+          <Pressable style={styles.secondaryButton} onPress={handleExportPdf}>
+            <Text style={styles.secondaryButtonText}>📄 Export PDF</Text>
+          </Pressable>
+          <Pressable style={styles.secondaryButton} onPress={handleShareLink}>
+            <Text style={styles.secondaryButtonText}>🔗 Bagikan Link</Text>
           </Pressable>
           <Pressable style={styles.textButton} onPress={handleBackHome}>
             <Text style={styles.textButtonText}>Back to Home</Text>

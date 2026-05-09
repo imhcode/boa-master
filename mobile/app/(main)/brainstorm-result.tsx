@@ -25,6 +25,8 @@ import type {
   BrainstormOutputSection,
 } from '../../src/types/index';
 import { apiClient } from '../../src/utils/api';
+import { exportBrainstormPdf } from '../../src/utils/brainstorm-pdf';
+import { Clipboard } from 'react-native';
 
 interface SynthesisPayload {
   output: BrainstormOutput;
@@ -124,6 +126,32 @@ export default function BrainstormResultScreen() {
     }
   }, [feedback, revisingSection, id]);
 
+  const handlePdf = useCallback(async () => {
+    if (!output) return;
+    try {
+      await exportBrainstormPdf({
+        idea: currentSession?.idea ?? '',
+        output: output as unknown as Record<string, unknown>,
+        focus: currentSession?.focus,
+      });
+    } catch (err) {
+      Alert.alert('PDF Error', err instanceof Error ? err.message : 'Gagal export PDF');
+    }
+  }, [output, currentSession]);
+
+  const handleShareLink = useCallback(async () => {
+    if (!id) return;
+    try {
+      const { data } = await apiClient.post(`/share/brainstorm/${id}`);
+      if (data.shareUrl) {
+        Clipboard.setString(data.shareUrl);
+        Alert.alert('Tautan Disalin', data.shareUrl);
+      }
+    } catch (err) {
+      Alert.alert('Gagal', err instanceof Error ? err.message : 'Gagal membuat tautan');
+    }
+  }, [id]);
+
   const handleShare = useCallback(() => {
     if (!output) return;
     const text = Object.entries(output)
@@ -164,9 +192,17 @@ export default function BrainstormResultScreen() {
         <Text style={styles.headerSub}>
           {sections.reduce((sum, [, items]) => sum + items.length, 0)} points across {sections.length} categories
         </Text>
-        <Pressable style={styles.shareBtn} onPress={handleShare}>
-          <Text style={styles.shareBtnText}>📤 Share</Text>
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable style={styles.shareBtn} onPress={handlePdf}>
+            <Text style={styles.shareBtnText}>📄 PDF</Text>
+          </Pressable>
+          <Pressable style={styles.shareBtn} onPress={handleShareLink}>
+            <Text style={styles.shareBtnText}>🔗 Link</Text>
+          </Pressable>
+          <Pressable style={styles.shareBtn} onPress={handleShare}>
+            <Text style={styles.shareBtnText}>📤 Share</Text>
+          </Pressable>
+        </View>
       </View>
 
       {/* Sections */}
@@ -272,9 +308,13 @@ const styles = StyleSheet.create({
     color: '#8888AA',
     marginTop: 4,
   },
-  shareBtn: {
-    alignSelf: 'flex-end',
+  headerActions: {
+    flexDirection: 'row',
+    gap: 8,
     marginTop: 8,
+    justifyContent: 'flex-end',
+  },
+  shareBtn: {
     paddingVertical: 6,
     paddingHorizontal: 14,
     borderRadius: 8,
