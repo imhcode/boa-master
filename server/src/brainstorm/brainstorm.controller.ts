@@ -1,12 +1,13 @@
 import { randomUUID } from 'crypto';
 import {
   Controller,
-  Post,
   Get,
+  Post,
   Body,
   Param,
   Req,
-  UnauthorizedException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { Public } from '../auth/public.decorator';
@@ -62,8 +63,9 @@ export class BrainstormController {
 
     const limit = this.rateLimitService.checkBrainstormLimit(userId, role);
     if (!limit.allowed) {
-      throw new UnauthorizedException(
+      throw new HttpException(
         `Brainstorm limit reached. ${limit.remaining} remaining. Resets at ${limit.resetAt.toISOString()}`,
+        HttpStatus.TOO_MANY_REQUESTS,
       );
     }
 

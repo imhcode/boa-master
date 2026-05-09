@@ -152,7 +152,7 @@ export function parseError(error: unknown): ParsedError {
       };
     }
 
-    if (msg.includes('unauthorized') || msg.includes('401') || msg.includes('auth')) {
+    if (msg.includes('unauthorized') || msg.includes('401')) {
       return {
         type: 'auth_error',
         message: getErrorMessage('auth_error'),

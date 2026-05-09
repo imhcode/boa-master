@@ -140,10 +140,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isAuthenticated: true,
         isChecking: false,
       });
-    } catch {
-      // Token invalid or network error
-      setToken(null);
-      await AsyncStorage.removeItem('auth_token');
+    } catch (err) {
+      // Only clear auth if server explicitly rejects the token (401)
+      // Don't clear on network errors, timeouts, or server errors
+      const isAuthRejection =
+        err instanceof Error && (
+          err.message.includes('401') ||
+          err.message.includes('Unauthorized')
+        );
+      if (isAuthRejection) {
+        setToken(null);
+        await AsyncStorage.removeItem('auth_token');
+      }
       set({ token: null, user: null, isAuthenticated: false, isChecking: false });
     }
   },
