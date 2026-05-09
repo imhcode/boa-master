@@ -6,3 +6,4 @@ export { Persona } from './persona.entity';
 export { Score } from './score.entity';
 export { RoomRelation } from './room-relation.entity';
 export { RoomEvent } from './room-event.entity';
+export { SharedSession, SessionType } from './shared-session.entity';
