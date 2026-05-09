@@ -14,6 +14,7 @@ import { HealthModule } from './common/health/health.module';
 import { BrainstormModule } from './brainstorm/brainstorm.module';
 import { EmailModule } from './email/email.module';
 import { AdminModule } from './admin/admin.module';
+import { ShareModule } from './share/share.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { AdminModule } from './admin/admin.module';
     BrainstormModule,
     EmailModule,
     AdminModule,
+    ShareModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
