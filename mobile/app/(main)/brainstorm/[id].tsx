@@ -106,7 +106,7 @@ function getPhaseLabel(phase: BrainstormPhase): string {
     pattern_recognition: '🧩 Pola — Mengenali Tema',
     development: '🔨 Pengembangan — Mendalami Ide',
     discussion: '🔀 Diskusi — Mengeksplorasi',
-    synthesizing: '✨ Sintesis — Merangkum',
+    synthesizing: '📋 Menyusun Ringkasan...',
     revision: '✏️ Revisi — Menyempurnakan',
     ended: '✅ Selesai',
     done: '✅ Selesai',

@@ -4,7 +4,7 @@
 // ============================================================
 
 import { useLocalSearchParams, Stack } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -48,12 +48,12 @@ const SECTION_ICONS: Record<string, string> = {
 };
 
 const SECTION_LABELS: Record<string, string> = {
-  coreIdea: 'Core Idea',
-  strengths: 'Strengths',
-  weaknesses: 'Weaknesses',
-  opportunities: 'Opportunities',
-  risks: 'Risks',
-  nextSteps: 'Next Steps',
+  coreIdea: 'Ide Utama',
+  strengths: 'Kekuatan',
+  weaknesses: 'Kelemahan',
+  opportunities: 'Peluang',
+  risks: 'Risiko',
+  nextSteps: 'Langkah Selanjutnya',
 };
 
 // --- BMAD Enhanced Section Constants ---
@@ -69,14 +69,14 @@ const ENHANCED_SECTION_ICONS: Record<string, string> = {
 };
 
 const ENHANCED_SECTION_LABELS: Record<string, string> = {
-  summary: 'Summary',
-  strengths: 'Strengths',
-  weaknesses: 'Weaknesses',
-  opportunities: 'Opportunities',
-  risks: 'Risks',
-  suggestions: 'Suggestions',
-  unansweredQuestions: 'Unanswered Questions',
-  nextSteps: 'Next Steps',
+  summary: 'Ringkasan',
+  strengths: 'Kekuatan',
+  weaknesses: 'Kelemahan',
+  opportunities: 'Peluang',
+  risks: 'Risiko',
+  suggestions: 'Saran',
+  unansweredQuestions: 'Pertanyaan Terbuka',
+  nextSteps: 'Langkah Selanjutnya',
 };
 
 export default function BrainstormResultScreen() {
@@ -86,6 +86,7 @@ export default function BrainstormResultScreen() {
 
   const [output, setLocalOutput] = useState<BrainstormOutput | null>(currentSession?.output ?? null);
   const [loading, setLoading] = useState(true);
+  const loadingRef = useRef(true);
   const [error, setError] = useState('');
   const [expandedSection, setExpandedSection] = useState<string | null>('summary');
   const [revisingSection, setRevisingSection] = useState<string | null>(null);
@@ -103,23 +104,44 @@ export default function BrainstormResultScreen() {
 
     async function fetchState() {
       try {
-        const { data } = await apiClient.get<{ id: string; idea: string; focus?: string; language: string; output?: BrainstormOutput }>(`/brainstorm/${id}`);
+        const response = await apiClient.get<{ id: string; idea: string; focus?: string; language: string; phase?: string; output?: BrainstormOutput }>(`/brainstorm/${id}`);
         if (cancelled) return;
+
+        const data = response.data;
+
+        // If brainstorm still active (synthesizing), redirect to live screen
+        if (data.phase && data.phase !== 'ended' && data.phase !== 'done' && !data.output) {
+          // Stay in loading — poll until output is ready
+          return;
+        }
 
         if (data.output) {
           setOutput(data.output);
           setLocalOutput(data.output);
         }
+        loadingRef.current = false;
         setLoading(false);
       } catch (err) {
         if (cancelled) return;
+        loadingRef.current = false;
         setError(err instanceof Error ? err.message : 'Failed to load result');
         setLoading(false);
       }
     }
 
     fetchState();
-    return () => { cancelled = true; };
+
+    // Poll every 3s if still loading (brainstorm still synthesizing)
+    const pollInterval = setInterval(() => {
+      if (!cancelled && loadingRef.current) {
+        fetchState();
+      }
+    }, 3000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(pollInterval);
+    };
   }, [id, setOutput]);
 
   // Listen for revision updates via polling (simple approach)
@@ -168,8 +190,9 @@ export default function BrainstormResultScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <Stack.Screen options={{ title: 'Brainstorm Result' }} />
+        <Stack.Screen options={{ title: '📋 Ringkasan Brainstorm' }} />
         <ActivityIndicator size="large" color="#6C5CE7" />
+        <Text style={styles.loadingText}>Menyusun ringkasan...</Text>
       </SafeAreaView>
     );
   }
@@ -177,8 +200,8 @@ export default function BrainstormResultScreen() {
   if (error || !output) {
     return (
       <SafeAreaView style={styles.container}>
-        <Stack.Screen options={{ title: 'Brainstorm Result' }} />
-        <Text style={styles.errorText}>{error || 'No output available'}</Text>
+        <Stack.Screen options={{ title: '📋 Ringkasan Brainstorm' }} />
+        <Text style={styles.errorText}>{error || 'Ringkuman belum tersedia'}</Text>
       </SafeAreaView>
     );
   }
@@ -195,7 +218,7 @@ export default function BrainstormResultScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
-      <Stack.Screen options={{ title: '📋 Brainstorm Result' }} />
+      <Stack.Screen options={{ title: '📋 Ringkasan Brainstorm' }} />
 
       {/* Header */}
       <View style={styles.header}>
@@ -694,6 +717,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
     marginTop: 40,
+  },
+  loadingText: {
+    color: '#A0A0B8',
+    fontSize: 14,
+    textAlign: 'center',
+    marginTop: 16,
   },
 
   // Stats bar (BMAD)
