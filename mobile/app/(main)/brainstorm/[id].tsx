@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Dimensions,
   FlatList,
   KeyboardAvoidingView,
@@ -809,16 +810,16 @@ export default function LiveBrainstormScreen() {
           </Pressable>
           {!partyMode && (
             <Pressable style={styles.actionButton} onPress={handleContinue}>
-              <Text style={styles.actionButtonText}>Continue</Text>
+              <Text style={styles.actionButtonText}>Lanjut</Text>
             </Pressable>
           )}
           {isBmadSession && !partyMode && (
             <Pressable style={styles.actionButton} onPress={handleNextTechnique}>
-              <Text style={styles.actionButtonText}>🔄 Next Tech</Text>
+              <Text style={styles.actionButtonText}>🔄 Teknik Baru</Text>
             </Pressable>
           )}
           <Pressable style={styles.actionButtonPrimary} onPress={handleSynthesize}>
-            <Text style={styles.actionButtonTextPrimary}>✨ Synthesize</Text>
+            <Text style={styles.actionButtonTextPrimary}>📋 Ringkasan</Text>
           </Pressable>
         </View>
       )}
@@ -833,7 +834,7 @@ export default function LiveBrainstormScreen() {
             onChangeText={setInputText}
             placeholder={
               isSynthesizing
-                ? '⏳ Synthesizing semua ide...'
+                ? '⏳ Menyusun ringkasan...'
                 : partyMode
                   ? '🎉 Party mode — agents sedang berdiskusi otomatis...'
                   : isStreaming
@@ -863,9 +864,37 @@ export default function LiveBrainstormScreen() {
       {/* Ended state */}
       {isEnded && (
         <View style={[styles.endedBar, { paddingTop: Spacing.md, paddingBottom: Math.max(Spacing.md, insets.bottom) }]}>
-          <Text style={styles.endedText}>Session ended</Text>
-          <Pressable style={styles.newButton} onPress={() => router.replace('/(main)/brainstorm-setup')}>
-            <Text style={styles.newButtonText}>New Brainstorm</Text>
+          <Text style={styles.endedText}>✅ Sesi selesai</Text>
+          <View style={{ flexDirection: 'row', gap: 8, flex: 1 }}>
+            <Pressable
+              style={[styles.newButton, { flex: 1 }]}
+              onPress={() => router.replace(`/(main)/brainstorm-result?id=${id}`)}
+            >
+              <Text style={styles.newButtonText}>📋 Lihat Ringkasan</Text>
+            </Pressable>
+            {currentSession?.output && (
+              <Pressable
+                style={[styles.newButton, { flex: 1, backgroundColor: '#6C5CE7' }]}
+                onPress={async () => {
+                  try {
+                    const { exportBrainstormPdf } = await import('../../../src/utils/brainstorm-pdf');
+                    await exportBrainstormPdf({
+                      idea: currentSession.idea || '',
+                      output: currentSession.output!,
+                      focus: currentSession.focus,
+                      createdAt: new Date().toISOString(),
+                    });
+                  } catch (e) {
+                    Alert.alert('Export Gagal', String(e));
+                  }
+                }}
+              >
+                <Text style={[styles.newButtonText, { color: '#fff' }]}>📄 Export PDF</Text>
+              </Pressable>
+            )}
+          </View>
+          <Pressable style={[styles.newButton, { marginTop: 8 }]} onPress={() => router.replace('/(main)/brainstorm-setup')}>
+            <Text style={styles.newButtonText}>🆕 Brainstorm Baru</Text>
           </Pressable>
         </View>
       )}
