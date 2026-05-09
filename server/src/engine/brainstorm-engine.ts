@@ -17,10 +17,36 @@ import type {
   BrainstormTechnique,
 } from '../types/brainstorm.types';
 import { BRAINSTORM_PERSONA_ROLE_MAP } from '../types/brainstorm.types';
+import { sanitizeOutput } from '../common/utils/input-sanitizer';
 
 import type { LLMConfig, LLMClient } from './llm-client';
 import { createLLMClient } from './llm-client';
 import { LLM_CONFIG } from '../config/llm.config';
+
+// ── Output Sanitization Helper ──
+
+/** Sanitize all string fields in a BrainstormOutput from LLM leakage. */
+function sanitizeBrainstormOutput(output: Record<string, string[] | string>): BrainstormOutput {
+  const sanitize = (v: string): string => sanitizeOutput(v);
+  const sanitizeArr = (arr: string[]): string[] => arr.map(sanitize);
+  const raw = (key: string): string => sanitize(String(output[key] ?? ''));
+
+  return {
+    summary: raw('summary'),
+    strengths: sanitizeArr((output.strengths as string[]) ?? []),
+    weaknesses: sanitizeArr((output.weaknesses as string[]) ?? []),
+    opportunities: sanitizeArr((output.opportunities as string[]) ?? []),
+    risks: sanitizeArr((output.risks as string[]) ?? []),
+    suggestions: sanitizeArr((output.suggestions as string[]) ?? []),
+    unansweredQuestions: sanitizeArr((output.unansweredQuestions as string[]) ?? []),
+    nextSteps: sanitizeArr((output.nextSteps as string[]) ?? []),
+  };
+}
+
+/** Sanitize a string array from LLM (used in revision). */
+function sanitizeStringArray(arr: string[]): string[] {
+  return arr.map(s => sanitizeOutput(s));
+}
 
 import type { PersonaConfig } from '../data/personas';
 import { PERSONAS } from '../data/personas';
@@ -525,19 +551,21 @@ export class BrainstormEngine {
     const output = parseSynthesisResponse(raw);
 
     if (output) {
-      this.session!.output = output as unknown as BrainstormOutput;
+      // Security: sanitize LLM output before storing & sending to client
+      const safeOutput = sanitizeBrainstormOutput(output);
+      this.session!.output = safeOutput as unknown as BrainstormOutput;
 
       // Save synthesis as turn
       const synthesisTurn: BrainstormTurn = {
         id: this.generateId(),
         role: 'synthesis',
-        content: JSON.stringify(output),
+        content: JSON.stringify(safeOutput),
         metadata: { type: 'synthesis' },
         createdAt: new Date(),
       };
       this.session!.turns.push(synthesisTurn);
 
-      yield { type: 'synthesis_done', output: output as unknown as BrainstormOutput };
+      yield { type: 'synthesis_done', output: safeOutput as unknown as BrainstormOutput };
     } else {
       // Fallback: try with a simpler prompt
       const fallbackPrompt = prompt + '\n\nIMPORTANT: Return ONLY valid JSON, no other text.';
@@ -545,8 +573,9 @@ export class BrainstormEngine {
       const fallbackOutput = parseSynthesisResponse(fallbackRaw);
 
       if (fallbackOutput) {
-        this.session!.output = fallbackOutput as unknown as BrainstormOutput;
-        yield { type: 'synthesis_done', output: fallbackOutput as unknown as BrainstormOutput };
+        const safeFallback = sanitizeBrainstormOutput(fallbackOutput);
+        this.session!.output = safeFallback as unknown as BrainstormOutput;
+        yield { type: 'synthesis_done', output: safeFallback as unknown as BrainstormOutput };
       } else {
         // Last resort: create minimal output
         this.session!.output = {
@@ -594,12 +623,13 @@ export class BrainstormEngine {
     const raw = await this.llm.generate(prompt, 'You are a helpful assistant that generates structured JSON arrays. Output ONLY a JSON array of strings, no markdown.', undefined, { maxTokens: 2000, temperature: 0.5 });
     const revised = parseRevisionResponse(raw);
 
-    let finalRevised = revised ?? original;
+    // Security: sanitize LLM output before storing
+    let finalRevised = revised ? sanitizeStringArray(revised) : sanitizeStringArray(original);
 
     const revision: BrainstormRevision = {
       section,
       instruction,
-      original: [...original],
+      original: sanitizeStringArray([...original]),
       revised: [...finalRevised],
       createdAt: new Date(),
     };

@@ -63,7 +63,7 @@ const APPROACHES: Array<{
   },
   {
     key: 'user-selected',
-    icon: 'list-checkbox',
+    icon: 'checkmark-done-outline',
     labelId: 'Pilih Sendiri',
     labelEn: 'My Selection',
     descId: 'Pilih teknik yang kamu mau dari library',
@@ -105,11 +105,11 @@ const CATEGORY_ICONS: Record<TechniqueCategory, keyof typeof Ionicons.glyphMap> 
   creative: 'color-palette-outline',
   deep: 'telescope-outline',
   structured: 'grid-outline',
-  theatrical: 'mask-theatre-outline',
+  theatrical: 'basket-outline',
   wild: 'flash-outline',
   introspective: 'eye-outline',
   biomimetic: 'leaf-outline',
-  quantum: 'atom-outline',
+  quantum: 'at-outline',
   cultural: 'globe-outline',
 };
 
@@ -472,13 +472,16 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   headerTitle: {
-    ...Typography.h2,
+    fontSize: Typography.fontSize.xl,
+    fontWeight: Typography.fontWeight.bold as '700',
+    lineHeight: Typography.lineHeight.xl,
     color: Colors.text.primary,
   },
   headerSubtitle: {
-    ...Typography.body,
-    color: Colors.text.muted,
     fontSize: 14,
+    fontWeight: Typography.fontWeight.regular as '400',
+    lineHeight: Typography.lineHeight.md,
+    color: Colors.text.muted,
   },
   section: {
     marginBottom: Spacing.xl,
@@ -490,10 +493,10 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   sectionTitle: {
-    ...Typography.body,
-    color: Colors.text.primary,
-    fontWeight: '600',
     fontSize: 15,
+    fontWeight: '600' as const,
+    lineHeight: Typography.lineHeight.md,
+    color: Colors.text.primary,
     marginBottom: Spacing.md,
   },
   inputContainer: {
@@ -507,13 +510,16 @@ const styles = StyleSheet.create({
     borderColor: Colors.accent.secondary,
   },
   input: {
-    ...Typography.body,
+    fontSize: 15,
+    fontWeight: Typography.fontWeight.regular as '400',
+    lineHeight: Typography.lineHeight.md,
     color: Colors.text.primary,
     minHeight: 100,
-    fontSize: 15,
   },
   charCount: {
-    ...Typography.caption,
+    fontSize: Typography.fontSize.sm,
+    fontWeight: Typography.fontWeight.regular as '400',
+    lineHeight: Typography.lineHeight.sm,
     color: Colors.text.muted,
     textAlign: 'right',
     marginTop: Spacing.xs,
@@ -533,10 +539,11 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   focusInput: {
-    ...Typography.body,
+    fontSize: 14,
+    fontWeight: Typography.fontWeight.regular as '400',
+    lineHeight: Typography.lineHeight.md,
     color: Colors.text.primary,
     flex: 1,
-    fontSize: 14,
     paddingVertical: Spacing.sm,
   },
   // Approach
@@ -558,18 +565,19 @@ const styles = StyleSheet.create({
     backgroundColor: `${Colors.accent.secondary}15`,
   },
   approachLabel: {
-    ...Typography.body,
-    color: Colors.text.primary,
-    fontWeight: '600',
     fontSize: 14,
+    fontWeight: '600' as const,
+    lineHeight: Typography.lineHeight.md,
+    color: Colors.text.primary,
   },
   approachLabelSelected: {
     color: Colors.accent.secondary,
   },
   approachDesc: {
-    ...Typography.caption,
-    color: Colors.text.muted,
     fontSize: 12,
+    fontWeight: Typography.fontWeight.regular as '400',
+    lineHeight: Typography.lineHeight.sm,
+    color: Colors.text.muted,
     flex: 1,
   },
   // Selection badge
@@ -637,26 +645,26 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   techniqueName: {
-    ...Typography.body,
-    color: Colors.text.primary,
-    fontWeight: '600',
     fontSize: 14,
+    fontWeight: '600' as const,
+    lineHeight: Typography.lineHeight.md,
+    color: Colors.text.primary,
   },
   techniqueNameSelected: {
     color: Colors.accent.secondary,
   },
   techniqueDesc: {
-    ...Typography.caption,
-    color: Colors.text.muted,
     fontSize: 12,
+    fontWeight: Typography.fontWeight.regular as '400',
     lineHeight: 16,
+    color: Colors.text.muted,
     marginTop: 2,
   },
   hintText: {
-    ...Typography.caption,
-    color: Colors.text.muted,
     fontSize: 13,
+    fontWeight: Typography.fontWeight.regular as '400',
     lineHeight: 18,
+    color: Colors.text.muted,
   },
   // Error
   errorBox: {
@@ -669,9 +677,10 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   errorText: {
-    ...Typography.caption,
-    color: Colors.error,
     fontSize: 13,
+    fontWeight: Typography.fontWeight.regular as '400',
+    lineHeight: Typography.lineHeight.sm,
+    color: Colors.error,
     flex: 1,
   },
   // Bottom
@@ -699,9 +708,9 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   startButtonText: {
-    ...Typography.body,
-    color: Colors.text.inverse,
-    fontWeight: '700',
     fontSize: 16,
+    fontWeight: '700' as const,
+    lineHeight: Typography.lineHeight.md,
+    color: Colors.text.inverse,
   },
 });
