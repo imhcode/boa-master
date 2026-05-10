@@ -148,6 +148,16 @@ export default function ResultScreen() {
             highlights: d.score?.highlights ?? [],
           },
           status: d.status ?? 'finished',
+          sessionState: {
+            turn: d.turnCount ?? 0,
+            activeAgent: null,
+            phase: 'end' as const,
+            autoAttackCount: 0,
+            lastStandCooldownUntil: 0,
+            userImmunityUntil: 0,
+            allyResponseEnabled: false,
+          },
+          createdAt: d.created_at ? new Date(d.created_at).getTime() : Date.now(),
         };
         setApiDebate(mapped);
       }

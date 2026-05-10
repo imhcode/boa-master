@@ -36,6 +36,7 @@ import type {
   DebateResult,
   MessageStrength,
   MessageType,
+  SessionPhase,
   UserAction,
 } from '../../../src/types';
 
@@ -209,7 +210,7 @@ export default function LiveDebateScreen() {
 
         updateSessionState({
           turn: data.turnCount || fetchedTurns.length,
-          phase: mappedPhase,
+          phase: mappedPhase as SessionPhase,
         });
 
         setLoading(false);
@@ -612,7 +613,7 @@ export default function LiveDebateScreen() {
             tension={agent.tension}
             alignment={agent.alignment}
             mode={agent.mode}
-            role={(agent.role === 'ally' || agent.role === 'opponent') ? agent.role : undefined}
+            role={(agent.mode === 'ally' || agent.mode === 'opponent') ? agent.mode as 'ally' | 'opponent' : undefined}
             isActive={sessionState.activeAgent === agent.name}
           />
         ))}

@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Dimensions,
   FlatList,
   KeyboardAvoidingView,
@@ -26,6 +27,7 @@ import { useAuthStore } from '../../../src/store/authStore';
 import { useBrainstormStore } from '../../../src/store/brainstormStore';
 import { useUIStore } from '../../../src/store/uiStore';
 import { apiClient } from '../../../src/utils/api';
+import MarkdownText from '../../../src/components/MarkdownText';
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
 import Typography from '../../../src/theme/typography';
@@ -37,6 +39,8 @@ import type {
   BrainstormPhase,
   BrainstormOutputSection,
   BrainstormRevision,
+  BrainstormTechnique,
+  BrainstormEnhancedOutput,
   Language,
 } from '../../../src/types/index';
 
@@ -95,12 +99,18 @@ function generateId(): string {
 }
 
 function getPhaseLabel(phase: BrainstormPhase): string {
-  const map: Record<BrainstormPhase, string> = {
-    opening: '💬 Opening — Setting Up',
-    discussion: '🔀 Discussing — Exploring Ideas',
-    synthesizing: '✨ Synthesizing — Building Insight',
-    revision: '✏️ Revising — Polishing Output',
-    ended: '✅ Complete',
+  const map: Record<string, string> = {
+    idle: '⏳ Menunggu',
+    setup: '🎯 Setup — Memilih Teknik',
+    opening: '💬 Opening — Memulai Diskusi',
+    exploration: '🔍 Eksplorasi — Menjelajahi Ide',
+    pattern_recognition: '🧩 Pola — Mengenali Tema',
+    development: '🔨 Pengembangan — Mendalami Ide',
+    discussion: '🔀 Diskusi — Mengeksplorasi',
+    synthesizing: '📋 Menyusun Ringkasan...',
+    revision: '✏️ Revisi — Menyempurnakan',
+    ended: '✅ Selesai',
+    done: '✅ Selesai',
   };
   return map[phase] ?? phase;
 }
@@ -119,6 +129,54 @@ function PhaseBadge({ phase }: { phase: BrainstormPhase }) {
 }
 
 // --- Typing Indicator ---
+
+// --- Technique Indicator (BMAD) ---
+
+function TechniqueIndicator({ technique, index, total }: { technique: BrainstormTechnique | null; index: number; total: number }) {
+  if (!technique) return null;
+  return (
+    <View style={techniqueStyles.container}>
+      <View style={techniqueStyles.badge}>
+        <Text style={techniqueStyles.badgeIcon}>🧠</Text>
+        <Text style={techniqueStyles.badgeName} numberOfLines={1}>{technique.name}</Text>
+      </View>
+      <Text style={techniqueStyles.progress}>{index + 1}/{total}</Text>
+    </View>
+  );
+}
+
+const techniqueStyles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1E1E3F',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    gap: 4,
+    flex: 1,
+    marginRight: 8,
+  },
+  badgeIcon: {
+    fontSize: 12,
+  },
+  badgeName: {
+    fontSize: 11,
+    color: '#A29BFE',
+    fontWeight: '600' as const,
+    flex: 1,
+  },
+  progress: {
+    fontSize: 11,
+    color: '#8888AA',
+  },
+});
 
 function TypingIndicator({ agentName }: { agentName: string }) {
   const [dotCount, setDotCount] = useState(0);
@@ -198,12 +256,9 @@ function ChatMessage({
           {!isUser && !isSynthesis && (
             <Text style={styles.agentName}>{turn.agentName}</Text>
           )}
-          <Text style={[styles.messageText, isUser && styles.userMessageText]}>
+          <MarkdownText isUser={isUser} isStreaming={isStreaming}>
             {turn.message}
-          </Text>
-          {isStreaming && (
-            <Text style={styles.streamingCursor}>▊</Text>
-          )}
+          </MarkdownText>
         </View>
       </View>
     </View>
@@ -254,6 +309,12 @@ export default function LiveBrainstormScreen() {
     setOutput,
     updateOutputSection,
     syncState,
+    // BMAD
+    currentTechnique,
+    ideaCount,
+    domainDistribution,
+    isBmadMode,
+    setTechnique,
   } = useBrainstormStore();
   const insets = useSafeAreaInsets();
 
@@ -267,13 +328,17 @@ export default function LiveBrainstormScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showSynthesis, setShowSynthesis] = useState(false);
+  const [partyMode, setPartyMode] = useState(false);
 
   const flatListRef = useRef<FlatList>(null);
   const inputRef = useRef<TextInput>(null);
   const socketRef = useRef<Socket | null>(null);
 
   const isUserTurn = phase === 'opening' || phase === 'discussion';
-  const isEnded = phase === 'ended';
+  const isEnded = phase === 'ended' || phase === 'done';
+  const isBmadSession = isBmadMode || !!(currentSession?.approach);
+  const totalTechniques = currentSession?.selectedTechniques?.length ?? 0;
+  const currentTechIndex = currentSession?.currentTechniqueIndex ?? 0;
   const isSynthesizing = phase === 'synthesizing';
 
   // --- Fetch brainstorm state on mount ---
@@ -365,10 +430,10 @@ export default function LiveBrainstormScreen() {
     });
 
     // Agent speaking
-    socket.on('brainstorm:agent:speaking', (payload: { name: string; role: string }) => {
-      console.log('[BS-WS] agent speaking:', payload.name);
+    socket.on('brainstorm:agent:speaking', (payload: { agentName: string; agentRole: string }) => {
+      console.log('[BS-WS] agent speaking:', payload.agentName);
       setStreaming(true);
-      setActiveAgent(payload.name);
+      setActiveAgent(payload.agentName);
     });
 
     // Agent chunk
@@ -400,6 +465,7 @@ export default function LiveBrainstormScreen() {
     socket.on('brainstorm:synthesis', (payload: SynthesisPayload) => {
       console.log('[BS-WS] synthesis done');
       setStreaming(false);
+      setPartyMode(false);
       setOutput(payload.output);
       setShowSynthesis(true);
       setPhase('revision');
@@ -419,6 +485,7 @@ export default function LiveBrainstormScreen() {
     socket.on('brainstorm:ended', () => {
       console.log('[BS-WS] ended');
       setStreaming(false);
+      setPartyMode(false);
       setPhase('ended');
     });
 
@@ -427,6 +494,24 @@ export default function LiveBrainstormScreen() {
       console.log('[BS-WS] batch done');
       setStreaming(false);
       setActiveAgent(null);
+    });
+
+    // Party mode status
+    socket.on('brainstorm:party:start', () => {
+      console.log('[BS-WS] party mode started');
+      setPartyMode(true);
+    });
+
+    socket.on('brainstorm:party:end', () => {
+      console.log('[BS-WS] party mode ended');
+      setPartyMode(false);
+      setStreaming(false);
+    });
+
+    // Technique change (BMAD)
+    socket.on('brainstorm:technique-change', (payload: { technique: BrainstormTechnique; techniqueIndex: number; reason: string }) => {
+      console.log('[BS-WS] technique change:', payload.technique.name, payload.reason);
+      setTechnique(payload.technique, payload.techniqueIndex);
     });
 
     return () => {
@@ -451,6 +536,9 @@ export default function LiveBrainstormScreen() {
     const text = inputText.trim();
     if (!text || isStreaming) return;
 
+    // Disable party mode on user reply
+    setPartyMode(false);
+
     setInputText('');
     addUserTurn(text);
     inputRef.current?.blur();
@@ -467,6 +555,7 @@ export default function LiveBrainstormScreen() {
 
   // --- Request synthesize ---
   const handleSynthesize = useCallback(() => {
+    setPartyMode(false);
     socketRef.current?.emit('brainstorm:synthesize', {
       brainstormId: id,
     });
@@ -476,6 +565,9 @@ export default function LiveBrainstormScreen() {
   // --- Request continue ---
   const handleContinue = useCallback(() => {
     if (isStreaming) return;
+
+    // Disable party mode on manual continue
+    setPartyMode(false);
 
     // Show thinking state immediately
     setStreaming(true);
@@ -503,6 +595,15 @@ export default function LiveBrainstormScreen() {
     socketRef.current?.emit('brainstorm:end', { brainstormId: id });
     setPhase('ended');
   }, [id, setPhase]);
+
+  // --- Request next technique (BMAD) ---
+  const handleNextTechnique = useCallback(() => {
+    if (isStreaming) return;
+    socketRef.current?.emit('brainstorm:action', {
+      brainstormId: id,
+      type: 'next_technique',
+    });
+  }, [id, isStreaming]);
 
   // --- Build chat data ---
   const chatData = useMemo(() => {
@@ -612,6 +713,16 @@ export default function LiveBrainstormScreen() {
               💡 {session?.idea || 'Brainstorm'}
             </Text>
             <PhaseBadge phase={phase} />
+            {isBmadSession && currentTechnique && (
+              <TechniqueIndicator
+                technique={currentTechnique}
+                index={currentTechIndex}
+                total={totalTechniques}
+              />
+            )}
+            {isBmadSession && ideaCount > 0 && (
+              <Text style={styles.ideaCounter}>💡 {ideaCount} ideas</Text>
+            )}
           </View>
           <Pressable onPress={handleEnd} hitSlop={12}>
             <Text style={styles.endText}>End</Text>
@@ -669,11 +780,46 @@ export default function LiveBrainstormScreen() {
       {/* Action buttons */}
       {!isEnded && !isSynthesizing && (
         <View style={[styles.actionRow, { paddingBottom: Math.max(Spacing.sm, insets.bottom) }]}>
-          <Pressable style={styles.actionButton} onPress={handleContinue}>
-            <Text style={styles.actionButtonText}>Continue</Text>
+          <Pressable
+            style={[
+              styles.actionButton,
+              partyMode && styles.actionButtonPartyActive,
+            ]}
+            onPress={() => {
+              const next = !partyMode;
+              setPartyMode(next);
+              if (next && !isStreaming) {
+                // Start party mode — server handles all agent turns
+                setStreaming(true);
+                setActiveAgent(null);
+                socketRef.current?.emit('brainstorm:party', { brainstormId: id });
+              } else if (!next) {
+                // Stop party mode — next batch:done will NOT auto-continue
+              }
+            }}
+            disabled={isStreaming && !partyMode}
+          >
+            <Text
+              style={[
+                styles.actionButtonText,
+                partyMode && styles.actionButtonTextPartyActive,
+              ]}
+            >
+              {partyMode ? '🛑 Stop' : '🎉 Party'}
+            </Text>
           </Pressable>
+          {!partyMode && (
+            <Pressable style={styles.actionButton} onPress={handleContinue}>
+              <Text style={styles.actionButtonText}>Lanjut</Text>
+            </Pressable>
+          )}
+          {isBmadSession && !partyMode && (
+            <Pressable style={styles.actionButton} onPress={handleNextTechnique}>
+              <Text style={styles.actionButtonText}>🔄 Teknik Baru</Text>
+            </Pressable>
+          )}
           <Pressable style={styles.actionButtonPrimary} onPress={handleSynthesize}>
-            <Text style={styles.actionButtonTextPrimary}>✨ Synthesize</Text>
+            <Text style={styles.actionButtonTextPrimary}>📋 Ringkasan</Text>
           </Pressable>
         </View>
       )}
@@ -688,12 +834,14 @@ export default function LiveBrainstormScreen() {
             onChangeText={setInputText}
             placeholder={
               isSynthesizing
-                ? '⏳ Synthesizing semua ide...'
-                : isStreaming
-                  ? activeAgentName
-                    ? `💬 ${activeAgentName} sedang mengetik...`
-                    : '🤔 Agent sedang berpikir...'
-                  : 'Reply atau tanya follow-up...'
+                ? '⏳ Menyusun ringkasan...'
+                : partyMode
+                  ? '🎉 Party mode — agents sedang berdiskusi otomatis...'
+                  : isStreaming
+                    ? activeAgentName
+                      ? `💬 ${activeAgentName} sedang mengetik...`
+                      : '🤔 Agent sedang berpikir...'
+                    : 'Reply atau tanya follow-up...'
             }
             placeholderTextColor={Colors.text.muted}
             editable={!isStreaming && !isSynthesizing}
@@ -716,9 +864,37 @@ export default function LiveBrainstormScreen() {
       {/* Ended state */}
       {isEnded && (
         <View style={[styles.endedBar, { paddingTop: Spacing.md, paddingBottom: Math.max(Spacing.md, insets.bottom) }]}>
-          <Text style={styles.endedText}>Session ended</Text>
-          <Pressable style={styles.newButton} onPress={() => router.replace('/(main)/brainstorm-input')}>
-            <Text style={styles.newButtonText}>New Brainstorm</Text>
+          <Text style={styles.endedText}>✅ Sesi selesai</Text>
+          <View style={{ flexDirection: 'row', gap: 8, flex: 1 }}>
+            <Pressable
+              style={[styles.newButton, { flex: 1 }]}
+              onPress={() => router.replace(`/(main)/brainstorm-result?id=${id}`)}
+            >
+              <Text style={styles.newButtonText}>📋 Lihat Ringkasan</Text>
+            </Pressable>
+            {currentSession?.output && (
+              <Pressable
+                style={[styles.newButton, { flex: 1, backgroundColor: '#6C5CE7' }]}
+                onPress={async () => {
+                  try {
+                    const { exportBrainstormPdf } = await import('../../../src/utils/brainstorm-pdf');
+                    await exportBrainstormPdf({
+                      idea: currentSession.idea || '',
+                      output: currentSession.output!,
+                      focus: currentSession.focus,
+                      createdAt: new Date().toISOString(),
+                    });
+                  } catch (e) {
+                    Alert.alert('Export Gagal', String(e));
+                  }
+                }}
+              >
+                <Text style={[styles.newButtonText, { color: '#fff' }]}>📄 Export PDF</Text>
+              </Pressable>
+            )}
+          </View>
+          <Pressable style={[styles.newButton, { marginTop: 8 }]} onPress={() => router.replace('/(main)/brainstorm-setup')}>
+            <Text style={styles.newButtonText}>🆕 Brainstorm Baru</Text>
           </Pressable>
         </View>
       )}
@@ -779,6 +955,11 @@ const styles = StyleSheet.create({
   },
   phaseBadgeTextActive: {
     color: Colors.accent.primary,
+  },
+  ideaCounter: {
+    fontSize: 11,
+    color: Colors.accent.primary,
+    marginTop: 2,
   },
 
   // Agent pills
@@ -1017,6 +1198,12 @@ const styles = StyleSheet.create({
     fontSize: Typography.fontSize.sm,
     fontWeight: '600' as '600',
     color: Colors.text.inverse,
+  },
+  actionButtonPartyActive: {
+    backgroundColor: '#e84393',
+  },
+  actionButtonTextPartyActive: {
+    color: '#ffffff',
   },
 
   // Input

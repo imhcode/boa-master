@@ -4,6 +4,8 @@
  * Supports fallback models and streaming responses.
  **/
 
+import { ErrorCategory, classifyError } from './error-classifier';
+
 export interface LLMConfig {
   apiKey: string;
   model: string;
@@ -27,12 +29,14 @@ export interface LLMClient {
 export class LLMError extends Error {
   retryable: boolean;
   status: number;
+  category: ErrorCategory;
 
   constructor(message: string, status: number, retryable = false) {
     super(message);
     this.name = 'LLMError';
     this.status = status;
     this.retryable = retryable;
+    this.category = classifyError(status, message);
   }
 }
 
@@ -187,7 +191,7 @@ class OpenAICompatClient implements LLMClient {
   }
 }
 
-export class ResilientLLMClient implements LLMClient {
+export class SimpleFallbackClient implements LLMClient {
   private primary: OpenAICompatClient;
   private fallbacks: OpenAICompatClient[];
 
@@ -229,13 +233,13 @@ export class ResilientLLMClient implements LLMClient {
     }
   }
 
-  async *generateStreamRaw(prompt: string, systemPrompt: string): AsyncGenerator<string> {
+  async *generateStreamRaw(prompt: string, systemPrompt: string, conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>): AsyncGenerator<string> {
     try {
-      yield* this.primary.generateStreamRaw(prompt, systemPrompt);
+      yield* this.primary.generateStreamRaw(prompt, systemPrompt, conversationMessages);
     } catch (primaryErr) {
       for (const fb of this.fallbacks) {
         try {
-          yield* fb.generateStreamRaw(prompt, systemPrompt);
+          yield* fb.generateStreamRaw(prompt, systemPrompt, conversationMessages);
           return;
         } catch {
           // try next fallback
@@ -246,6 +250,6 @@ export class ResilientLLMClient implements LLMClient {
   }
 }
 
-export function createLLMClient(config: LLMConfig): ResilientLLMClient {
-  return new ResilientLLMClient(config);
+export function createLLMClient(config: LLMConfig): SimpleFallbackClient {
+  return new SimpleFallbackClient(config);
 }

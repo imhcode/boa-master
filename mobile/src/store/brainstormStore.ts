@@ -12,6 +12,9 @@ import type {
   BrainstormTurn,
   BrainstormPhase,
   BrainstormHistoryItem,
+  BrainstormTechnique,
+  BrainstormDomain,
+  BrainstormApproach,
   Language,
 } from '../types';
 
@@ -25,6 +28,14 @@ function generateId(): string {
   });
 }
 
+function countDomains(domains: BrainstormDomain[]): Partial<Record<BrainstormDomain, number>> {
+  const counts: Partial<Record<BrainstormDomain, number>> = {};
+  for (const d of domains) {
+    counts[d] = (counts[d] ?? 0) + 1;
+  }
+  return counts;
+}
+
 // --- Store Interface ---
 
 interface BrainstormStore {
@@ -34,6 +45,14 @@ interface BrainstormStore {
   isStreaming: boolean;
   activeAgentName: string | null;
   streamingBuffer: string;
+
+  // BMAD state
+  currentTechnique: BrainstormTechnique | null;
+  ideaCount: number;
+  domainDistribution: Partial<Record<BrainstormDomain, number>>;
+  approach: BrainstormApproach | null;
+  isBmadMode: boolean;
+  techniqueIndex: number;
 
   // Session lifecycle
   initSession: (params: {
@@ -73,6 +92,12 @@ interface BrainstormStore {
 
   // Full state sync (from WS brainstorm:state event)
   syncState: (session: BrainstormSession) => void;
+
+  // BMAD actions
+  setTechnique: (technique: BrainstormTechnique | null, index?: number) => void;
+  incrementIdeaCount: (domain?: BrainstormDomain) => void;
+  setBmadMode: (approach: BrainstormApproach, techniques: BrainstormTechnique[]) => void;
+  nextTechnique: () => void;
 }
 
 // --- Store ---
@@ -83,6 +108,12 @@ export const useBrainstormStore = create<BrainstormStore>((set, get) => ({
   isStreaming: false,
   activeAgentName: null,
   streamingBuffer: '',
+  currentTechnique: null,
+  ideaCount: 0,
+  domainDistribution: {},
+  approach: null,
+  isBmadMode: false,
+  techniqueIndex: 0,
 
   initSession: ({ id, idea, focus, language, agents, maxTurns }) => {
     const session: BrainstormSession = {
@@ -104,6 +135,12 @@ export const useBrainstormStore = create<BrainstormStore>((set, get) => ({
       isStreaming: false,
       activeAgentName: null,
       streamingBuffer: '',
+      currentTechnique: null,
+      ideaCount: 0,
+      domainDistribution: {},
+      approach: null,
+      isBmadMode: false,
+      techniqueIndex: 0,
     });
   },
 
@@ -113,6 +150,12 @@ export const useBrainstormStore = create<BrainstormStore>((set, get) => ({
       isStreaming: false,
       activeAgentName: null,
       streamingBuffer: '',
+      currentTechnique: null,
+      ideaCount: 0,
+      domainDistribution: {},
+      approach: null,
+      isBmadMode: false,
+      techniqueIndex: 0,
     });
   },
 
@@ -122,6 +165,12 @@ export const useBrainstormStore = create<BrainstormStore>((set, get) => ({
       isStreaming: false,
       activeAgentName: null,
       streamingBuffer: '',
+      currentTechnique: null,
+      ideaCount: 0,
+      domainDistribution: {},
+      approach: null,
+      isBmadMode: false,
+      techniqueIndex: 0,
     });
   },
 
@@ -291,6 +340,60 @@ export const useBrainstormStore = create<BrainstormStore>((set, get) => ({
       isStreaming: false,
       activeAgentName: null,
       streamingBuffer: '',
+      currentTechnique: session.selectedTechniques?.[session.currentTechniqueIndex ?? 0] ?? null,
+      ideaCount: session.ideaCount ?? 0,
+      domainDistribution: session.ideaDomains ? countDomains(session.ideaDomains) : {},
+      approach: session.approach ?? null,
+      isBmadMode: session.isBmadMode ?? false,
+      techniqueIndex: session.currentTechniqueIndex ?? 0,
     });
+  },
+
+  setTechnique: (technique, index) => {
+    set((state) => ({
+      currentTechnique: technique,
+      ...(index !== undefined ? { techniqueIndex: index } : {}),
+      currentSession: state.currentSession && technique
+        ? {
+            ...state.currentSession,
+            turns: [
+              ...state.currentSession.turns,
+              {
+                id: `tech_${Date.now()}`,
+                role: 'system' as const,
+                message: `🔄 Teknik diganti ke: **${technique.name}** (${technique.category})`,
+                phase: state.currentSession.phase,
+                timestamp: Date.now(),
+              },
+            ],
+          }
+        : state.currentSession,
+    }));
+  },
+
+  incrementIdeaCount: (domain) => {
+    set((state) => ({
+      ideaCount: state.ideaCount + 1,
+      domainDistribution: domain
+        ? {
+            ...state.domainDistribution,
+            [domain]: (state.domainDistribution[domain] ?? 0) + 1,
+          }
+        : state.domainDistribution,
+    }));
+  },
+
+  setBmadMode: (approachVal, techniques) => {
+    set({
+      approach: approachVal,
+      isBmadMode: true,
+      currentTechnique: techniques[0] ?? null,
+      techniqueIndex: 0,
+    });
+  },
+
+  nextTechnique: () => {
+    // Technique changes are server-driven via WS brainstorm:technique-change
+    // This client method just emits the request via socket
   },
 }));

@@ -28,6 +28,35 @@ import {
   processMessageAction,
 } from './actions';
 
+// ── State Transition Enforcement ──
+
+import type { SessionPhase } from '../types/debate.types';
+
+const ALLOWED_TRANSITIONS: Record<SessionPhase, SessionPhase[]> = {
+  idle:         ['agent_turn', 'end'],
+  user_turn:    ['agent_turn', 'clash', 'auto_attack', 'last_stand', 'end'],
+  agent_turn:   ['user_turn', 'clash', 'auto_attack', 'last_stand', 'end'],
+  clash:        ['agent_turn', 'user_turn', 'auto_attack', 'last_stand', 'end'],
+  auto_attack:  ['user_turn', 'agent_turn', 'last_stand', 'end'],
+  last_stand:   ['user_turn', 'end'],
+  end:          [],
+};
+
+/**
+ * Check if a state transition from `from` to `to` is allowed.
+ * Pure function — no side effects.
+ */
+export function canTransition(from: SessionPhase, to: SessionPhase): boolean {
+  return ALLOWED_TRANSITIONS[from]?.includes(to) ?? false;
+}
+
+/**
+ * Get all allowed transitions from a given phase.
+ */
+export function getAllowedTransitions(from: SessionPhase): SessionPhase[] {
+  return ALLOWED_TRANSITIONS[from] ?? [];
+}
+
 // ── Engine State (immutable snapshot) ──
 
 export interface EngineState {

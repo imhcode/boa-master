@@ -304,8 +304,35 @@ export interface RoomUpdateEvent {
 // Brainstorm Types
 // ============================================================
 
-export type BrainstormPhase = 'opening' | 'discussion' | 'synthesizing' | 'revision' | 'ended';
-export type BrainstormAgentRole = 'divergent' | 'convergent' | 'critical' | 'pragmatic' | 'creative' | 'analytical';
+export type BrainstormPhase =
+  | 'idle'
+  | 'setup'
+  | 'opening'
+  | 'exploration'
+  | 'pattern_recognition'
+  | 'development'
+  | 'discussion'
+  | 'synthesizing'
+  | 'revision'
+  | 'ended'
+  | 'done';
+
+export type BrainstormAgentRole = 'facilitator' | 'builder' | 'challenger' | 'innovator';
+
+export type BrainstormApproach = 'ai-recommended' | 'user-selected' | 'random' | 'progressive';
+
+export type BrainstormDomain = 'ux' | 'technical' | 'business' | 'edge_cases' | 'social_impact' | 'physics' | 'emotional' | 'strategic';
+
+export type BrainstormTechniqueCategory = 'collaborative' | 'creative' | 'deep' | 'structured' | 'theatrical' | 'wild' | 'introspective' | 'biomimetic' | 'quantum' | 'cultural';
+
+export interface BrainstormTechnique {
+  id: string;
+  name: string;
+  category: BrainstormTechniqueCategory;
+  description: string;
+  facilitationPrompts: string[];
+  isDefault?: boolean;
+}
 
 export interface BrainstormAgent {
   id: string;
@@ -319,7 +346,21 @@ export interface BrainstormAgent {
   };
 }
 
+// --- Output (BMAD) ---
+
 export interface BrainstormOutput {
+  summary: string;
+  strengths: string[];
+  weaknesses: string[];
+  opportunities: string[];
+  risks: string[];
+  suggestions: string[];
+  unansweredQuestions: string[];
+  nextSteps: string[];
+}
+
+// Legacy output shape for pre-BMAD sessions
+export interface BrainstormLegacyOutput {
   coreIdea: string[];
   strengths: string[];
   weaknesses: string[];
@@ -329,6 +370,28 @@ export interface BrainstormOutput {
 }
 
 export type BrainstormOutputSection = keyof BrainstormOutput;
+
+export interface BrainstormThematicCluster {
+  theme: string;
+  ideas: string[];
+  connections: string[];
+}
+
+export interface BrainstormEnhancedOutput extends BrainstormOutput {
+  thematicClusters: BrainstormThematicCluster[];
+  topIdeas: string[];
+  quickWins: string[];
+  breakthroughs: string[];
+  actionPlans: Array<{
+    idea: string;
+    nextSteps: string[];
+    timeline: string;
+    priority: 'high' | 'medium' | 'low';
+  }>;
+  techniquesUsed: string[];
+  totalIdeasGenerated: number;
+  domainDistribution: Partial<Record<BrainstormDomain, number>>;
+}
 
 export interface BrainstormRevision {
   section: BrainstormOutputSection;
@@ -340,12 +403,16 @@ export interface BrainstormRevision {
 
 export interface BrainstormTurn {
   id: string;
-  role: 'user' | 'agent' | 'synthesis';
+  role: 'user' | 'agent' | 'system' | 'synthesis' | 'revision';
   agentName?: string;
   agentRole?: BrainstormAgentRole;
   message: string;
   phase: BrainstormPhase;
   timestamp: number;
+  techniqueId?: string;
+  domain?: BrainstormDomain;
+  isCoachingQuestion?: boolean;
+  isStreaming?: boolean;
 }
 
 export interface BrainstormSession {
@@ -360,6 +427,13 @@ export interface BrainstormSession {
   revisions: BrainstormRevision[];
   currentTurn: number;
   maxTurns: number;
+  approach?: BrainstormApproach;
+  selectedTechniques?: BrainstormTechnique[];
+  currentTechniqueIndex?: number;
+  ideaCount?: number;
+  ideaDomains?: BrainstormDomain[];
+  coachingCycle?: number;
+  isBmadMode?: boolean;
 }
 
 export interface BrainstormHistoryItem {
@@ -375,9 +449,11 @@ export interface BrainstormHistoryItem {
 
 export interface StartBrainstormRequest {
   idea: string;
-  agents: string[];
+  agents?: string[];
   focus?: string;
   language?: Language;
+  approach?: BrainstormApproach;
+  selectedTechniques?: string[];
 }
 
 export interface StartBrainstormResponse {
@@ -385,6 +461,11 @@ export interface StartBrainstormResponse {
   idea: string;
   agents: BrainstormAgent[];
   status: string;
+  phase: BrainstormPhase;
+  maxTurns: number;
+  approach?: BrainstormApproach;
+  selectedTechniques: BrainstormTechnique[];
+  currentTechniqueIndex: number;
 }
 
 // --- Brainstorm WebSocket Events ---
@@ -401,6 +482,11 @@ export interface BrainstormStateEvent {
   revisions: BrainstormRevision[];
   currentTurn: number;
   maxTurns: number;
+  approach?: BrainstormApproach;
+  selectedTechniques?: BrainstormTechnique[];
+  currentTechniqueIndex?: number;
+  ideaCount?: number;
+  isBmadMode?: boolean;
 }
 
 export interface BrainstormAgentSpeakingEvent {
@@ -442,4 +528,11 @@ export interface BrainstormEndedEvent {
   brainstormId: string;
   output: BrainstormOutput | null;
   revisions: BrainstormRevision[];
+}
+
+export interface BrainstormTechniqueChangeEvent {
+  brainstormId: string;
+  technique: BrainstormTechnique;
+  techniqueIndex: number;
+  reason: string;
 }

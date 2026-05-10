@@ -10,6 +10,7 @@ import type {
   UserState,
   SessionState,
   DebateMode,
+  SessionPhase,
   MessageType,
   MessageStrength,
   Turn,
@@ -18,7 +19,8 @@ import type {
 import type { EngineConfig, TurnResult, EngineEvent, TurnContext, ActionEvent, StreamChunk } from './types';
 import { DEFAULT_ENGINE_CONFIG, TensionEventType, AlignmentEventType, generateId } from './types';
 
-import { createInitialState, applyEvent, shouldEndDebate, getState, getActiveAgents } from './state';
+import { createInitialState, applyEvent, shouldEndDebate, getState, getActiveAgents, canTransition } from './state';
+import { StateAuditTrail } from './state-audit';
 import { updateTension } from './tension';
 import { updateAlignment } from './alignment';
 import { calculateNextTurn } from './turn-order';
@@ -38,7 +40,10 @@ import { applyMutualInfluence, checkCoalition, applyCoalitionAttack } from './in
 import { updateHR, spikeHR } from './heart-rate';
 
 import type { LLMConfig, LLMClient } from './llm-client';
-import { createLLMClient } from './llm-client';
+
+import { createResilientLLMClient } from './resilient-llm';
+import type { ResilientLLMConfig } from './resilient-llm';
+import { EngineMetrics } from './engine-metrics';
 
 import type { PersonaConfig } from '../data/personas';
 import { PERSONAS } from '../data/personas';
@@ -90,10 +95,22 @@ export class DebateEngine {
   private selfDiscussionTurns: number = 0;
   private concurrentConfig: ConcurrentConfig = DEFAULT_CONCURRENT_CONFIG;
   private mentionCooldowns: Map<string, number> = new Map();
+  private audit = new StateAuditTrail();
+  private metrics = new EngineMetrics();
 
   constructor(config: DebateEngineConfig) {
     this.engineConfig = config.engine ?? DEFAULT_ENGINE_CONFIG;
-    this.llm = createLLMClient(LLM_CONFIG);
+    const resilientConfig: ResilientLLMConfig = {
+      llm: LLM_CONFIG,
+      primaryModel: LLM_CONFIG.model,
+      fallbackModel1: LLM_CONFIG.fallbackModels[0] ?? 'glm-5.1',
+      fallbackModel2: LLM_CONFIG.fallbackModels[1] ?? 'glm-5',
+      timeoutMs: 15000,
+      retryCount: 1,
+      circuitBreakerThreshold: 3,
+      circuitBreakerResetMs: 300000,
+    };
+    this.llm = createResilientLLMClient(resilientConfig);
   }
 
   // ── Init ──
@@ -1064,7 +1081,64 @@ export class DebateEngine {
     return this.state !== null;
   }
 
+  getMetrics() {
+    return this.metrics.getSnapshot();
+  }
+
   // ── Private: Generate Agent Response via LLM ──
+
+  // ── Private: Generate Agent Response via LLM (with retry on parse failure) ──
+
+  /**
+   * Generate LLM response with retry on parse failure.
+   * If parseLLMResponse returns empty/invalid, retries with stricter prompt.
+   * Code-layer retry — no LLM decision involved.
+   */
+  private async generateWithRetry(
+    turnPrompt: string,
+    systemPrompt: string,
+    conversationMessages: Array<{ role: 'user' | 'assistant'; content: string }> | undefined,
+    maxAttempts: number = 3,
+  ): Promise<{ parsed: LLMResponse; raw: string }> {
+    let currentPrompt = turnPrompt;
+    let lastParsed = parseLLMResponse('');
+    let lastRaw = '';
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const startMs = Date.now();
+      const raw = await this.llm.generate(currentPrompt, systemPrompt, conversationMessages);
+      const latencyMs = Date.now() - startMs;
+      const parsed = parseLLMResponse(raw);
+      lastParsed = parsed;
+      lastRaw = raw;
+
+      // Record LLM call metrics
+      const isValid = parsed.message && parsed.message.trim().length > 5;
+      this.metrics.recordLLMCall(1, latencyMs, true);
+
+      // Valid response: has actual message content (not just defaults)
+      if (isValid) {
+        if (attempt > 0) {
+          console.warn(`[ControlFlow] LLM retry succeeded on attempt ${attempt + 1}`);
+          this.metrics.recordLLMRetry();
+        }
+        this.metrics.recordResponseValidation(true, attempt + 1, 0);
+        return { parsed, raw };
+      }
+
+      // Record retry for invalid response
+      if (attempt < maxAttempts - 1) {
+        this.metrics.recordLLMRetry();
+        console.warn(`[ControlFlow] LLM response invalid (attempt ${attempt + 1}/${maxAttempts}), retrying...`);
+        currentPrompt = turnPrompt + '\n\n[CRITICAL: You MUST respond with valid JSON only. No text before or after the JSON object. Format: {"message":"...","emotion":"...","targets":[],"argumentStrength":"medium","mentions":[],"intent":"neutral"}]';
+      }
+    }
+
+    // All retries exhausted — return last attempt (degraded)
+    console.warn(`[ControlFlow] All ${maxAttempts} LLM attempts failed, using degraded response`);
+    this.metrics.recordResponseValidation(false, maxAttempts, 0);
+    return { parsed: lastParsed, raw: lastRaw };
+  }
 
   private async generateAgentResponse(agent: AgentState): Promise<AgentResponse> {
     if (!this.state) throw new Error('Engine not initialized');
@@ -1088,14 +1162,7 @@ export class DebateEngine {
     const turnPrompt = buildTurnPrompt(persona, context);
     const conversationMessages = this.buildConversationMessages();
 
-    const raw = await this.llm.generate(turnPrompt, systemPrompt, conversationMessages);
-    let parsed = parseLLMResponse(raw);
-
-    // Retry once if LLM returned empty content (e.g. <think/> tags only)
-    if (!parsed.message.trim()) {
-      const retryRaw = await this.llm.generate(turnPrompt, systemPrompt, conversationMessages);
-      parsed = parseLLMResponse(retryRaw);
-    }
+    const { parsed, raw } = await this.generateWithRetry(turnPrompt, systemPrompt, conversationMessages);
 
     return {
       ...parsed,
@@ -1131,8 +1198,7 @@ export class DebateEngine {
     const turnPrompt = buildTurnPrompt(persona, context);
     const conversationMessages = this.buildConversationMessages();
 
-    const raw = await this.llm.generate(turnPrompt, systemPrompt, conversationMessages);
-    const parsed = parseLLMResponse(raw);
+    const { parsed, raw } = await this.generateWithRetry(turnPrompt, systemPrompt, conversationMessages);
 
     const awarenessResp: AgentMessageWithAwareness = {
       ...parsed,
@@ -1192,8 +1258,7 @@ export class DebateEngine {
     const attackPrompt = buildAutoAttackPrompt(persona, attackType, context);
     const conversationMessages = this.buildConversationMessages();
 
-    const raw = await this.llm.generate(attackPrompt, systemPrompt, conversationMessages);
-    const parsed = parseLLMResponse(raw);
+    const { parsed } = await this.generateWithRetry(attackPrompt, systemPrompt, conversationMessages);
     return parsed.message;
   }
 
@@ -1221,8 +1286,7 @@ export class DebateEngine {
     const standPrompt = buildLastStandPrompt(persona, standType, context);
     const conversationMessages = this.buildConversationMessages();
 
-    const raw = await this.llm.generate(standPrompt, systemPrompt, conversationMessages);
-    const parsed = parseLLMResponse(raw);
+    const { parsed } = await this.generateWithRetry(standPrompt, systemPrompt, conversationMessages);
     return parsed.message;
   }
 
@@ -1291,12 +1355,17 @@ export class DebateEngine {
           mode: alignmentResult.mode,
         };
       }),
+    };
+
+    // Set phase to user_turn via transition enforcement
+    this.state = {
+      ...this.state,
       session: {
         ...this.state.session,
         activeAgent: agent.id,
-        phase: 'user_turn' as const,
       },
     };
+    this.setPhase('user_turn', 'agent response complete', agent.id);
 
     // Apply mutual influence between agents
     this.state = {
@@ -1344,6 +1413,35 @@ export class DebateEngine {
     };
 
     this.turnHistory.push(turn);
+  }
+
+  // ── Private: Phase Management ──
+
+  private setPhase(newPhase: SessionPhase, reason: string = 'unspecified', agentId?: string): void {
+    if (!this.state) return;
+    const currentPhase = this.state.session.phase;
+    if (currentPhase === newPhase) return; // No-op for same phase
+
+    if (!canTransition(currentPhase, newPhase)) {
+      console.warn(`[Engine] Invalid phase transition blocked: ${currentPhase} → ${newPhase} (reason: ${reason})`);
+      this.metrics.recordStateTransition(false);
+      return;
+    }
+
+    this.metrics.recordStateTransition(true);
+
+    this.audit.record(currentPhase, newPhase, reason, agentId, {
+      tension: this.state.agents.map(a => ({ name: a.name, tension: a.tension, alignment: a.alignment })),
+    });
+
+    this.state = {
+      ...this.state,
+      session: {
+        ...this.state.session,
+        phase: newPhase,
+      },
+    };
+    console.debug(`[Engine] Phase: ${currentPhase} → ${newPhase} (${reason})`);
   }
 
   // ── Private: Check Special Events ──

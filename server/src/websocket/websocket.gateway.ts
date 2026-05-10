@@ -564,9 +564,13 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
       const state = await this.brainstormService.getBrainstorm(payload.brainstormId);
       client.emit('brainstorm:state', state);
 
-      // Auto-generate opening message if phase is opening and no turns yet
+      // Auto-generate opening message if phase is active and no turns yet
       const stateAny = state as any;
-      if (stateAny.phase === 'opening' && (!stateAny.turns || stateAny.turns.length === 0)) {
+      const activePhases = ['opening', 'exploration', 'discussion'];
+      if (
+        activePhases.includes(stateAny.phase) &&
+        (!stateAny.turns || stateAny.turns.length === 0)
+      ) {
         await this.streamBrainstormAction(payload.brainstormId, { type: 'continue' });
       }
     } catch (err) {
@@ -692,6 +696,30 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
     }
   }
 
+  @SubscribeMessage('brainstorm:party')
+  async handleBrainstormParty(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: BrainstormContinuePayload,
+  ) {
+    if (!payload?.brainstormId) {
+      client.emit('brainstorm:error', { message: 'brainstormId is required' });
+      return;
+    }
+
+    try {
+      client.emit('brainstorm:party:start', { brainstormId: payload.brainstormId });
+      await this.streamBrainstormAction(payload.brainstormId, {
+        type: 'party',
+      });
+    } catch (err) {
+      client.emit('brainstorm:error', {
+        message: err instanceof Error ? err.message : 'Failed to start party mode',
+      });
+    } finally {
+      client.emit('brainstorm:party:end', { brainstormId: payload.brainstormId });
+    }
+  }
+
   @SubscribeMessage('brainstorm:end')
   async handleBrainstormEnd(
     @ConnectedSocket() client: Socket,
@@ -720,7 +748,7 @@ export class WebsocketGateway implements OnGatewayConnection, OnGatewayDisconnec
 
   private async streamBrainstormAction(
     brainstormId: string,
-    body: { type: 'continue' | 'reply' | 'revise' | 'end'; text?: string; revision?: any },
+    body: { type: 'continue' | 'reply' | 'revise' | 'end' | 'party'; text?: string; revision?: any },
   ): Promise<void> {
     // Mutex: prevent concurrent streams for the same session
     if (this.brainstormLocks.get(brainstormId)) {

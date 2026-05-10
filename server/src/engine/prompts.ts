@@ -10,7 +10,7 @@ import { classifyTension, classifyAlignment } from './types';
 import type { EngineConfig } from './types';
 import type { RoomContext } from './room-awareness.types';
 import { formatRoomContextForPrompt } from './room-context';
-import { sanitizeOutput } from '../common/utils/input-sanitizer';
+import { validateLLMResponse } from './response-validator';
 
 // ── Response format expected from LLM ──
 
@@ -348,17 +348,8 @@ export function parseLLMResponse(raw: string): LLMResponse {
   // Try direct parse first
   try {
     const parsed = JSON.parse(cleaned);
-    return {
-      message: sanitizeOutput(String(parsed.message ?? '').trim()),
-      emotion: String(parsed.emotion ?? 'neutral').trim(),
-      targets: Array.isArray(parsed.targets)
-        ? parsed.targets.map((t: unknown) => String(t))
-        : [],
-      argumentStrength: validateArgumentStrength(parsed.argumentStrength),
-      mentions: Array.isArray(parsed.mentions) ? parsed.mentions.map((t: unknown) => String(t)) : [],
-      replyTo: typeof parsed.replyTo === 'string' ? parsed.replyTo : undefined,
-      intent: validateIntent(parsed.intent),
-    };
+    const result = validateLLMResponse(parsed);
+    return result.response;
   } catch {
     // Fall through to extraction
   }
@@ -368,47 +359,20 @@ export function parseLLMResponse(raw: string): LLMResponse {
   if (jsonMatch) {
     try {
       const parsed = JSON.parse(jsonMatch[0]);
-      return {
-        message: sanitizeOutput(String(parsed.message ?? '').trim()),
-        emotion: String(parsed.emotion ?? 'neutral').trim(),
-        targets: Array.isArray(parsed.targets)
-          ? parsed.targets.map((t: unknown) => String(t))
-          : [],
-        argumentStrength: validateArgumentStrength(parsed.argumentStrength),
-        mentions: Array.isArray(parsed.mentions) ? parsed.mentions.map((t: unknown) => String(t)) : [],
-        replyTo: typeof parsed.replyTo === 'string' ? parsed.replyTo : undefined,
-        intent: validateIntent(parsed.intent),
-      };
+      const result = validateLLMResponse(parsed);
+      return result.response;
     } catch {
       // Fall through to fallback
     }
   }
 
-  // Last resort: treat entire response as the message
-  return {
-    message: sanitizeOutput(cleaned.slice(0, 500)),
-    emotion: 'neutral',
-    targets: [],
-    argumentStrength: 'medium',
-    mentions: [],
-    intent: 'neutral',
-  };
+  // Last resort: treat entire response as the message (still validate it)
+  const fallback = { message: cleaned.slice(0, 500) };
+  const result = validateLLMResponse(fallback);
+  return result.response;
 }
 
 // ── Helpers ──
-
-function validateArgumentStrength(value: unknown): 'strong' | 'medium' | 'weak' {
-  if (value === 'strong' || value === 'medium' || value === 'weak') {
-    return value;
-  }
-  return 'medium';
-}
-
-function validateIntent(value: unknown): 'support' | 'attack' | 'question' | 'neutral' | 'pivot' {
-  const valid = ['support', 'attack', 'question', 'neutral', 'pivot'];
-  if (typeof value === 'string' && valid.includes(value)) return value as any;
-  return 'neutral';
-}
 
 function config_from_context(context: PromptContext): { calm: number; engaged: number; heated: number } {
   return { calm: 30, engaged: 70, heated: 100 };

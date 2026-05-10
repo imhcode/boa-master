@@ -17,9 +17,12 @@ import type {
   BrainstormRevision,
   BrainstormHistoryItem,
   BrainstormTurn,
+  BrainstormApproach,
+  BrainstormTechnique,
 } from '../types/brainstorm.types';
 import type { LLMConfig } from '../engine/llm-client';
 import { sanitizeTopic, sanitizeInput } from '../common/utils/input-sanitizer';
+import { selectTechniques, getAllTechniques, getTechniqueById } from '../engine/technique-selector';
 
 // ── Active session storage ──
 
@@ -39,13 +42,15 @@ export class StartBrainstormBody {
   agents?: string[];
   focus?: string;
   language?: 'id' | 'en';
+  approach?: BrainstormApproach;
+  selectedTechniques?: string[];
 }
 
 // Default brainstorm trio: Builder + Challenger + Innovator
 const DEFAULT_BRAINSTORM_AGENTS = ['the-architect', 'the-skeptic', 'the-visionary'];
 
 export class BrainstormActionBody {
-  type!: 'continue' | 'reply' | 'revise' | 'end';
+  type!: 'continue' | 'reply' | 'revise' | 'end' | 'next_technique' | 'party';
   text?: string;
   revision?: {
     section: BrainstormOutputSection;
@@ -94,14 +99,21 @@ export class BrainstormService {
       agents: agents,
       focus: body.focus?.trim(),
       language: body.language ?? 'id',
+      approach: body.approach,
+      selectedTechniques: body.selectedTechniques,
     };
+
+    // Select techniques based on approach (BMAD)
+    const techniques = body.approach
+      ? selectTechniques(body.approach, idea, body.selectedTechniques)
+      : [];
 
     // Create engine
     const engine = new BrainstormEngine(this.createLLMConfig());
 
     // Create a preliminary session ID (will be replaced by DB UUID)
     const tempId = `temp_${Date.now()}`;
-    const session = engine.init(dto, tempId);
+    const session = engine.init(dto, tempId, techniques);
 
     // Save debate to DB
     const debateEntity = this.debateRepo.create({
@@ -116,7 +128,7 @@ export class BrainstormService {
     const savedDebate = await this.debateRepo.save(debateEntity);
 
     // Re-init engine with real DB ID
-    engine.init(dto, savedDebate.id);
+    engine.init(dto, savedDebate.id, techniques);
     engine.start();
 
     // Save agents to DB
@@ -162,6 +174,10 @@ export class BrainstormService {
       })),
       phase: engine.getPhase(),
       maxTurns: session.maxTurns,
+      // BMAD fields
+      approach: dto.approach,
+      selectedTechniques: techniques,
+      currentTechniqueIndex: session.currentTechniqueIndex ?? 0,
     };
   }
 
@@ -284,6 +300,47 @@ export class BrainstormService {
             revisions: session.revisions,
           },
         };
+        break;
+      }
+      case 'next_technique': {
+        // BMAD: switch to next brainstorm technique
+        const result = engine.nextTechnique();
+        yield {
+          type: 'technique_change' as const,
+          oldTechnique: result.oldTechnique,
+          newTechnique: result.newTechnique,
+          ideaCount: engine.getSession()?.ideaCount,
+          currentTechnique: engine.getCurrentTechnique(),
+        } as BrainstormStreamEvent;
+        break;
+      }
+
+      case 'party': {
+        // Party mode: loop all agents until technique completion or max turns
+        const maxPartyTurns = Math.min(
+          (engine.getSession()?.maxTurns ?? 20) - (engine.getSession()?.currentTurn ?? 0),
+          12,
+        );
+
+        for (let i = 0; i < maxPartyTurns; i++) {
+          const count = active.engine.getSession()?.agents.length && active.engine.getSession()!.agents.length >= 4 ? 2 : 1;
+          for await (const event of engine.generateMultiResponse(count)) {
+            if (event.type === 'agent_done') {
+              const session = engine.getSession();
+              if (session) {
+                const lastTurn = session.turns[session.turns.length - 1];
+                await this.saveTurnToDB(id, active.agentDbIds, lastTurn);
+              }
+            }
+            yield event;
+          }
+
+          const session = engine.getSession();
+          if (!session) break;
+          if (session.currentTurn >= session.maxTurns) break;
+
+          await new Promise(r => setTimeout(r, 100));
+        }
         break;
       }
     }

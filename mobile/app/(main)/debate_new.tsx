@@ -66,7 +66,7 @@ const DEBATE_MODES: DebateMode[] = [
     icon: 'bulb',
     title: 'Brainstorm',
     subtitle: 'Collaborate with AI to refine ideas',
-    route: '/(main)/brainstorm-input',
+    route: '/(main)/brainstorm-setup',
   },
 ];
 

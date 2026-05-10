@@ -55,7 +55,7 @@ async function loadPersistedState(): Promise<Partial<UIStore>> {
 function savePersistedState(state: UIStore) {
   const toSave: Partial<UIStore> = {};
   for (const key of PERSIST_FIELDS) {
-    toSave[key] = state[key];
+    toSave[key] = state[key] as never;
   }
   AsyncStorage.setItem(PERSIST_KEY, JSON.stringify(toSave)).catch(() => {});
 }

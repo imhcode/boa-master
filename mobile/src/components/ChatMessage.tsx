@@ -9,7 +9,7 @@ import Colors from '../theme/colors';
 import Spacing from '../theme/spacing';
 import Typography from '../theme/typography';
 import type { DebateMessage } from '../types';
-import MentionHighlight from './MentionHighlight';
+import MarkdownText from './MarkdownText';
 
 // --- Persona color map for avatar backgrounds ---
 const PERSONA_COLORS: Record<string, string> = {
@@ -65,7 +65,7 @@ export default function ChatMessage({ message, isStreaming }: ChatMessageProps) 
     return (
       <View style={styles.systemRow}>
         <View style={styles.systemBubble}>
-          <Text style={styles.systemText}>{message.message}</Text>
+          <MarkdownText style={styles.systemText}>{message.message}</MarkdownText>
         </View>
       </View>
     );
@@ -75,7 +75,7 @@ export default function ChatMessage({ message, isStreaming }: ChatMessageProps) 
     return (
       <View style={styles.userRow}>
         <View style={styles.userBubble}>
-          <Text style={styles.userText}>{message.message}</Text>
+          <MarkdownText isUser isStreaming={isStreaming}>{message.message}</MarkdownText>
           {message.type !== 'normal' && (() => {
             const color = getActionColor(message.type);
             return (
@@ -126,12 +126,12 @@ export default function ChatMessage({ message, isStreaming }: ChatMessageProps) 
           ]}
         >
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-            <MentionHighlight
-              content={message.message}
-              style={styles.agentText}
+            <MarkdownText
+              isStreaming={isStreaming}
               agentColors={PERSONA_COLORS}
-            />
-            {isStreaming && <Text style={styles.cursor}>|</Text>}
+            >
+              {message.message}
+            </MarkdownText>
           </View>
         </View>
       </View>

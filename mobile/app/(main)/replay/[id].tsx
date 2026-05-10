@@ -472,4 +472,21 @@ const styles = StyleSheet.create({
     fontWeight: Typography.fontWeight.semibold as '600',
     color: Colors.text.primary,
   },
+  errorText: {
+    fontSize: 14,
+    color: Colors.error,
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  retryButton: {
+    backgroundColor: Colors.accent.primary,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '600',
+  },
 });

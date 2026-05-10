@@ -1,18 +1,20 @@
 import { randomUUID } from 'crypto';
 import {
   Controller,
-  Post,
   Get,
+  Post,
   Body,
   Param,
   Req,
-  UnauthorizedException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { Public } from '../auth/public.decorator';
 import { BrainstormService, StartBrainstormBody, BrainstormActionBody } from './brainstorm.service';
 import type { BrainstormStreamEvent } from '../engine/brainstorm-engine';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
+import { getAllTechniques, getAllCategories } from '../engine/technique-selector';
 
 @Controller('brainstorm')
 export class BrainstormController {
@@ -35,6 +37,19 @@ export class BrainstormController {
   }
 
   /**
+   * List available brainstorm techniques (BMAD).
+   * GET /brainstorm/techniques
+   */
+  @Public()
+  @Get('techniques')
+  getTechniques() {
+    return {
+      techniques: getAllTechniques(),
+      categories: getAllCategories(),
+    };
+  }
+
+  /**
    * Start a new brainstorm session.
    * POST /brainstorm/start
    */
@@ -48,8 +63,9 @@ export class BrainstormController {
 
     const limit = this.rateLimitService.checkBrainstormLimit(userId, role);
     if (!limit.allowed) {
-      throw new UnauthorizedException(
+      throw new HttpException(
         `Brainstorm limit reached. ${limit.remaining} remaining. Resets at ${limit.resetAt.toISOString()}`,
+        HttpStatus.TOO_MANY_REQUESTS,
       );
     }
 

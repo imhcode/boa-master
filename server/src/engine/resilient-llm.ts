@@ -5,8 +5,8 @@
  */
 
 import { Logger } from '@nestjs/common';
-import type { LLMClient, LLMConfig } from './llm-client';
-import { LLMError, createLLMClient } from './llm-client';
+import type { LLMClient, LLMConfig, GenerateOptions } from './llm-client';
+import { LLMError, SimpleFallbackClient, createLLMClient } from './llm-client';
 
 // ── Types ──
 
@@ -104,24 +104,34 @@ export class ResilientLLMClient implements LLMClient {
 
   constructor(config: ResilientLLMConfig) {
     this.config = config;
-    this.inner = createLLMClient(config.llm);
+    this.inner = new SimpleFallbackClient(config.llm);
   }
 
   // ── LLMClient Interface ──
 
-  async generate(prompt: string, systemPrompt: string): Promise<string> {
+  async generate(
+    prompt: string,
+    systemPrompt: string,
+    conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>,
+    options?: GenerateOptions,
+  ): Promise<string> {
     const result = await this.resilientCall(
-      () => this.inner.generate(prompt, systemPrompt),
+      () => this.inner.generate(prompt, systemPrompt, conversationMessages, options),
       systemPrompt,
     );
     return result.content;
   }
 
-  async *generateStream(prompt: string, systemPrompt: string): AsyncGenerator<string> {
+  async *generateStream(
+    prompt: string,
+    systemPrompt: string,
+    conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>,
+    options?: GenerateOptions,
+  ): AsyncGenerator<string> {
     const result = await this.resilientCall(
       async () => {
         const chunks: string[] = [];
-        const stream = this.inner.generateStream(prompt, systemPrompt);
+        const stream = this.inner.generateStream(prompt, systemPrompt, conversationMessages, options);
         for await (const chunk of stream) {
           chunks.push(chunk);
         }
@@ -138,10 +148,14 @@ export class ResilientLLMClient implements LLMClient {
    * Falls back to yielding the full response as a single chunk on error.
    * No circuit breaker or retry during streaming to preserve low latency.
    */
-  async *generateStreamRaw(prompt: string, systemPrompt: string): AsyncGenerator<string> {
+  async *generateStreamRaw(
+    prompt: string,
+    systemPrompt: string,
+    conversationMessages?: Array<{ role: 'user' | 'assistant'; content: string }>,
+  ): AsyncGenerator<string> {
     try {
       // Try primary model streaming
-      const stream = this.inner.generateStream(prompt, systemPrompt);
+      const stream = this.inner.generateStream(prompt, systemPrompt, conversationMessages);
       let receivedAny = false;
       let fullContent = '';
 
@@ -157,7 +171,7 @@ export class ResilientLLMClient implements LLMClient {
         // Stream completed without content — fall back to non-streaming generate
         this.logger.warn('Stream yielded no content — falling back to generate()');
         const result = await this.resilientCall(
-          () => this.inner.generate(prompt, systemPrompt),
+          () => this.inner.generate(prompt, systemPrompt, conversationMessages),
           systemPrompt,
         );
         yield result.content;
@@ -166,7 +180,7 @@ export class ResilientLLMClient implements LLMClient {
       this.logger.warn(`Stream failed: ${err instanceof Error ? err.message : err} — falling back to generate()`);
       try {
         const result = await this.resilientCall(
-          () => this.inner.generate(prompt, systemPrompt),
+          () => this.inner.generate(prompt, systemPrompt, conversationMessages),
           systemPrompt,
         );
         yield result.content;
