@@ -555,7 +555,7 @@ export default function LiveDebateScreen() {
     return (
       <View style={styles.container}>
         <View style={styles.emptyState}>
-          <Text style={styles.emptyEmoji}>&#x26A0;&#xFE0F;</Text>
+          <Ionicons name="alert-circle-outline" size={48} color={Colors.text.muted} />
           <Text style={styles.emptyTitle}>Failed to Load</Text>
           <Text style={styles.emptyDescription}>{error}</Text>
           <Pressable
@@ -574,7 +574,7 @@ export default function LiveDebateScreen() {
     return (
       <View style={styles.container}>
         <View style={styles.emptyState}>
-          <Text style={styles.emptyEmoji}>&#x1F50D;</Text>
+          <Ionicons name="search-outline" size={48} color={Colors.text.muted} />
           <Text style={styles.emptyTitle}>No Active Debate</Text>
           <Text style={styles.emptyDescription}>
             Start a new debate from the home screen.
@@ -669,7 +669,7 @@ export default function LiveDebateScreen() {
           accessibilityRole="button"
           accessibilityLabel="Send message"
         >
-          <Text style={styles.sendButtonText}>&#x2191;</Text>
+          <Ionicons name="arrow-up" size={Typography.fontSize.xl} color={Colors.text.primary} />
         </Pressable>
       </View>
     </KeyboardAvoidingView>

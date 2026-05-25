@@ -22,6 +22,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import Colors from '../../../src/theme/colors';
 
 import { useAuthStore } from '../../../src/store/authStore';
 import { useBrainstormStore } from '../../../src/store/brainstormStore';
@@ -100,20 +102,34 @@ function generateId(): string {
 
 function getPhaseLabel(phase: BrainstormPhase): string {
   const map: Record<string, string> = {
-    idle: '⏳ Menunggu',
-    setup: '🎯 Setup — Memilih Teknik',
-    opening: '💬 Opening — Memulai Diskusi',
-    exploration: '🔍 Eksplorasi — Menjelajahi Ide',
-    pattern_recognition: '🧩 Pola — Mengenali Tema',
-    development: '🔨 Pengembangan — Mendalami Ide',
-    discussion: '🔀 Diskusi — Mengeksplorasi',
-    synthesizing: '📋 Menyusun Ringkasan...',
-    revision: '✏️ Revisi — Menyempurnakan',
-    ended: '✅ Selesai',
-    done: '✅ Selesai',
+    idle: 'Menunggu',
+    setup: 'Setup — Memilih Teknik',
+    opening: 'Opening — Memulai Diskusi',
+    exploration: 'Eksplorasi — Menjelajahi Ide',
+    pattern_recognition: 'Pola — Mengenali Tema',
+    development: 'Pengembangan — Mendalami Ide',
+    discussion: 'Diskusi — Mengeksplorasi',
+    synthesizing: 'Menyusun Ringkasan...',
+    revision: 'Revisi — Menyempurnakan',
+    ended: 'Selesai',
+    done: 'Selesai',
   };
   return map[phase] ?? phase;
 }
+
+const PHASE_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  idle: 'time-outline',
+  setup: 'settings-outline',
+  opening: 'chatbubbles-outline',
+  exploration: 'compass-outline',
+  pattern_recognition: 'extension-puzzle-outline',
+  development: 'construct-outline',
+  discussion: 'git-branch-outline',
+  synthesizing: 'clipboard-outline',
+  revision: 'create-outline',
+  ended: 'checkmark-circle-outline',
+  done: 'checkmark-circle-outline',
+};
 
 // --- Phase Badge Component ---
 
@@ -137,7 +153,7 @@ function TechniqueIndicator({ technique, index, total }: { technique: Brainstorm
   return (
     <View style={techniqueStyles.container}>
       <View style={techniqueStyles.badge}>
-        <Text style={techniqueStyles.badgeIcon}>🧠</Text>
+        <Ionicons name="brain" size={14} color="#fff" style={techniqueStyles.badgeIcon} />
         <Text style={techniqueStyles.badgeName} numberOfLines={1}>{technique.name}</Text>
       </View>
       <Text style={techniqueStyles.progress}>{index + 1}/{total}</Text>
@@ -457,7 +473,7 @@ export default function LiveBrainstormScreen() {
       setPhase(payload.phase);
 
       if (payload.phase === 'synthesizing') {
-        addSynthesisTurn('✨ Synthesizing all ideas into a refined output...');
+        addSynthesisTurn('Synthesizing all ideas into a refined output...');
       }
     });
 
@@ -470,7 +486,7 @@ export default function LiveBrainstormScreen() {
       setShowSynthesis(true);
       setPhase('revision');
 
-      addSynthesisTurn('✅ Synthesis complete! Review the output below. You can request revisions for specific sections.');
+      addSynthesisTurn('Synthesis complete! Review the output below. You can request revisions for specific sections.');
     });
 
     // Revision done
@@ -478,7 +494,7 @@ export default function LiveBrainstormScreen() {
       console.log('[BS-WS] revision done:', payload.section);
       updateOutputSection(payload.section as BrainstormOutputSection, [payload.content]);
 
-      addSynthesisTurn(`✏️ Revised "${payload.section}" based on feedback.`);
+      addSynthesisTurn(`Revised "${payload.section}" based on feedback.`);
     });
 
     // Brainstorm ended
@@ -680,7 +696,7 @@ export default function LiveBrainstormScreen() {
       <View style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor={Colors.background.primary} />
         <View style={styles.centerState}>
-          <Text style={styles.errorEmoji}>⚠️</Text>
+          <Ionicons name="alert-circle-outline" size={48} color={Colors.text.muted} style={styles.errorEmoji} />
           <Text style={styles.errorTitle}>Something Went Wrong</Text>
           <Text style={styles.errorDescription}>{error}</Text>
           <Pressable
@@ -706,12 +722,15 @@ export default function LiveBrainstormScreen() {
       <View style={styles.header}>
         <View style={styles.headerRow}>
           <Pressable onPress={() => router.back()} hitSlop={12}>
-            <Text style={styles.backText}>←</Text>
+            <Ionicons name="arrow-back" size={24} color={Colors.text.primary} style={styles.backText} />
           </Pressable>
           <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle} numberOfLines={1}>
-              💡 {session?.idea || 'Brainstorm'}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Ionicons name="bulb-outline" size={16} color={Colors.accent.primary} />
+              <Text style={styles.headerTitle} numberOfLines={1}>
+                {session?.idea || 'Brainstorm'}
             </Text>
+            </View>
             <PhaseBadge phase={phase} />
             {isBmadSession && currentTechnique && (
               <TechniqueIndicator
@@ -721,7 +740,10 @@ export default function LiveBrainstormScreen() {
               />
             )}
             {isBmadSession && ideaCount > 0 && (
-              <Text style={styles.ideaCounter}>💡 {ideaCount} ideas</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Ionicons name="bulb-outline" size={12} color={Colors.accent.primary} />
+                <Text style={styles.ideaCounter}>{ideaCount} ideas</Text>
+              </View>
             )}
           </View>
           <Pressable onPress={handleEnd} hitSlop={12}>
@@ -762,9 +784,10 @@ export default function LiveBrainstormScreen() {
       {showSynthesis && synthesis && (
         <View style={styles.synthesisPanel}>
           <View style={styles.synthesisHeader}>
-            <Text style={styles.synthesisTitle}>📋 Synthesis Output</Text>
+            <Ionicons name="clipboard-outline" size={18} color={Colors.text.primary} />
+            <Text style={styles.synthesisTitle}>Synthesis Output</Text>
             <Pressable onPress={() => setShowSynthesis(false)}>
-              <Text style={styles.synthesisClose}>✕</Text>
+              <Ionicons name="close" size={18} color={Colors.text.muted} />
             </Pressable>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.synthesisTabs}>
@@ -805,7 +828,7 @@ export default function LiveBrainstormScreen() {
                 partyMode && styles.actionButtonTextPartyActive,
               ]}
             >
-              {partyMode ? '🛑 Stop' : '🎉 Party'}
+              {partyMode ? 'Stop' : 'Party'}
             </Text>
           </Pressable>
           {!partyMode && (
@@ -815,11 +838,13 @@ export default function LiveBrainstormScreen() {
           )}
           {isBmadSession && !partyMode && (
             <Pressable style={styles.actionButton} onPress={handleNextTechnique}>
-              <Text style={styles.actionButtonText}>🔄 Teknik Baru</Text>
+              <Ionicons name="refresh-outline" size={14} color={Colors.text.muted} style={styles.actionButtonText} />
+              <Text style={styles.actionButtonText}>Teknik Baru</Text>
             </Pressable>
           )}
           <Pressable style={styles.actionButtonPrimary} onPress={handleSynthesize}>
-            <Text style={styles.actionButtonTextPrimary}>📋 Ringkasan</Text>
+            <Ionicons name="clipboard-outline" size={14} color="#fff" style={styles.actionButtonTextPrimary} />
+            <Text style={styles.actionButtonTextPrimary}>Ringkasan</Text>
           </Pressable>
         </View>
       )}
@@ -834,13 +859,13 @@ export default function LiveBrainstormScreen() {
             onChangeText={setInputText}
             placeholder={
               isSynthesizing
-                ? '⏳ Menyusun ringkasan...'
+                ? 'Menyusun ringkasan...'
                 : partyMode
-                  ? '🎉 Party mode — agents sedang berdiskusi otomatis...'
+                  ? 'Party mode — agents sedang berdiskusi otomatis...'
                   : isStreaming
                     ? activeAgentName
-                      ? `💬 ${activeAgentName} sedang mengetik...`
-                      : '🤔 Agent sedang berpikir...'
+                      ? `${activeAgentName} sedang mengetik...`
+                      : 'Agent sedang berpikir...'
                     : 'Reply atau tanya follow-up...'
             }
             placeholderTextColor={Colors.text.muted}
@@ -856,7 +881,7 @@ export default function LiveBrainstormScreen() {
             onPress={handleSend}
             disabled={!inputText.trim() || isStreaming || isSynthesizing}
           >
-            <Text style={styles.sendButtonText}>↑</Text>
+            <Ionicons name="arrow-up" size={Typography.fontSize.xl} color={Colors.text.primary} />
           </Pressable>
         </View>
       )}
@@ -864,13 +889,15 @@ export default function LiveBrainstormScreen() {
       {/* Ended state */}
       {isEnded && (
         <View style={[styles.endedBar, { paddingTop: Spacing.md, paddingBottom: Math.max(Spacing.md, insets.bottom) }]}>
-          <Text style={styles.endedText}>✅ Sesi selesai</Text>
+          <Ionicons name="checkmark-circle-outline" size={16} color={Colors.accent.primary} style={styles.endedText} />
+          <Text style={styles.endedText}>Sesi selesai</Text>
           <View style={{ flexDirection: 'row', gap: 8, flex: 1 }}>
             <Pressable
               style={[styles.newButton, { flex: 1 }]}
               onPress={() => router.replace(`/(main)/brainstorm-result?id=${id}`)}
             >
-              <Text style={styles.newButtonText}>📋 Lihat Ringkasan</Text>
+              <Ionicons name="clipboard-outline" size={14} color={Colors.accent.primary} style={styles.newButtonText} />
+              <Text style={styles.newButtonText}>Lihat Ringkasan</Text>
             </Pressable>
             {currentSession?.output && (
               <Pressable
@@ -889,12 +916,14 @@ export default function LiveBrainstormScreen() {
                   }
                 }}
               >
-                <Text style={[styles.newButtonText, { color: '#fff' }]}>📄 Export PDF</Text>
+                <Ionicons name="document-text-outline" size={14} color="#fff" style={styles.newButtonText} />
+                <Text style={[styles.newButtonText, { color: '#fff' }]}>Export PDF</Text>
               </Pressable>
             )}
           </View>
           <Pressable style={[styles.newButton, { marginTop: 8 }]} onPress={() => router.replace('/(main)/brainstorm-setup')}>
-            <Text style={styles.newButtonText}>🆕 Brainstorm Baru</Text>
+            <Ionicons name="add-circle-outline" size={14} color={Colors.accent.primary} style={styles.newButtonText} />
+            <Text style={styles.newButtonText}>Brainstorm Baru</Text>
           </Pressable>
         </View>
       )}

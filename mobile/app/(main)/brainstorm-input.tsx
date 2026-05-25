@@ -32,11 +32,11 @@ import { useUIStore } from '../../src/store/uiStore';
 const MAX_IDEA_LENGTH = 500;
 
 const SUGGESTIONS = [
-  '💡 App idea',
-  '💼 Business plan',
-  '🔬 Research topic',
-  '🎨 Creative project',
-  '🌍 Social issue',
+  { label: 'App idea', icon: 'bulb-outline' as const },
+  { label: 'Business plan', icon: 'briefcase-outline' as const },
+  { label: 'Research topic', icon: 'flask-outline' as const },
+  { label: 'Creative project', icon: 'color-palette-outline' as const },
+  { label: 'Social issue', icon: 'globe-outline' as const },
 ];
 
 const DEFAULT_AGENTS = [
@@ -103,7 +103,7 @@ export default function BrainstormInputScreen() {
         {/* Header */}
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} hitSlop={12}>
-            <Text style={styles.backText}>← Back</Text>
+            <Ionicons name="arrow-back" size={24} color={Colors.text.secondary} />
           </Pressable>
           <View style={styles.headerRow}>
             <Ionicons name="bulb" size={28} color={Colors.accent.secondary} />
@@ -186,11 +186,12 @@ export default function BrainstormInputScreen() {
         <View style={styles.suggestionsRow}>
           {SUGGESTIONS.map((s) => (
             <Pressable
-              key={s}
+              key={s.label}
               style={styles.chip}
-              onPress={() => setIdea(s.replace(/^[^\s]+\s/, ''))}
+              onPress={() => setIdea(s.label)}
             >
-              <Text style={styles.chipText}>{s}</Text>
+              <Ionicons name={s.icon} size={14} color={Colors.text.muted} style={{ marginRight: 4 }} />
+              <Text style={styles.chipText}>{s.label}</Text>
             </Pressable>
           ))}
         </View>

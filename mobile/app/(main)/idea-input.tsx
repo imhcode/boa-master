@@ -16,21 +16,24 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 import Colors from '../../src/theme/colors';
 import Spacing from '../../src/theme/spacing';
 import Typography from '../../src/theme/typography';
 
+type Suggestion = { label: string; icon: string };
+
 const MAX_IDEA_LENGTH = 500;
 
 // --- Suggestion Chips ---
 
-const SUGGESTIONS = [
-  '💡 App idea',
-  '💼 Business plan',
-  '🔬 Research topic',
-  '🎨 Creative project',
-  '🌍 Social issue',
+const SUGGESTIONS: Suggestion[] = [
+  { label: 'App idea', icon: 'bulb-outline' },
+  { label: 'Business plan', icon: 'briefcase-outline' },
+  { label: 'Research topic', icon: 'flask-outline' },
+  { label: 'Creative project', icon: 'color-palette-outline' },
+  { label: 'Social issue', icon: 'globe-outline' },
 ];
 
 export default function IdeaInputScreen() {
@@ -71,7 +74,7 @@ export default function IdeaInputScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.backText}>← Back</Text>
+          <Ionicons name="arrow-back" size={24} color={Colors.text.secondary} />
         </Pressable>
       </View>
 
@@ -79,7 +82,7 @@ export default function IdeaInputScreen() {
       <View style={styles.content}>
         {/* Hero */}
         <View style={styles.hero}>
-          <Text style={styles.heroEmoji}>💡</Text>
+          <Ionicons name="bulb-outline" size={48} color={Colors.text.primary} style={styles.heroEmoji} />
           <Text style={styles.heroTitle}>What's your idea?</Text>
           <Text style={styles.heroSubtitle}>
             Present your idea and we'll find the right opponents to challenge
@@ -125,15 +128,15 @@ export default function IdeaInputScreen() {
         <View style={styles.suggestionsRow}>
           {SUGGESTIONS.map((s) => (
             <Pressable
-              key={s}
+              key={s.label}
               style={styles.chip}
-              onPress={() => handleSuggestionTap(s)}
+              onPress={() => handleSuggestionTap(s.label)}
             >
-              <Text style={styles.chipText}>{s}</Text>
+              <Ionicons name={s.icon} size={16} color={Colors.text.secondary} style={{marginRight: 4}} />
+              <Text style={styles.chipText}>{s.label}</Text>
             </Pressable>
           ))}
         </View>
-      </View>
 
       {/* Footer */}
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}>
@@ -142,7 +145,7 @@ export default function IdeaInputScreen() {
           onPress={handleContinue}
           disabled={!isValid}
         >
-          <Text style={styles.buttonText}>Choose Opponents →</Text>
+          <Ionicons name="arrow-forward" size={20} color={Colors.text.primary} style={styles.buttonText} />
         </Pressable>
       </View>
     </KeyboardAvoidingView>

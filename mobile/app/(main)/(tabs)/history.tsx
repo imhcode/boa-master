@@ -7,10 +7,11 @@
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
-import Colors from '../../../src/theme/colors';
+import Stitch from '../../../src/theme/stitch';
 import Spacing from '../../../src/theme/spacing';
-import Typography from '../../../src/theme/typography';
+
 import { useHistory, type HistoryDebate } from '../../../src/hooks/useHistory';
 
 // ─── Color Maps ─────────────────────────────────────────────
@@ -29,6 +30,13 @@ const gradeColors: Record<string, string> = {
   C: '#6b7280',
   D: '#f97316',
   F: '#ef4444',
+};
+
+const outcomeIcons: Record<string, keyof typeof Ionicons.glyphMap> = {
+  WIN: 'trophy-outline',
+  LOSE: 'close-circle-outline',
+  GIVE_UP: 'exit-outline',
+  STALEMATE: 'remove-circle-outline',
 };
 
 // ─── Helpers ────────────────────────────────────────────────
@@ -80,62 +88,77 @@ function HistoryCard({ item }: { item: HistoryDebate }) {
 
   return (
     <Pressable
-      style={styles.card}
+      style={s.card}
       onPress={() => router.push(`/(main)/replay/${item.id}`)}
     >
-      <View style={styles.cardHeader}>
-        <View style={styles.cardHeaderLeft}>
-          <View style={styles.outcomeBadge}>
-            <Text style={[styles.outcomeText, { color: outcomeColors[outcome] || '#6b7280' }]}>
+      <View style={s.cardHeader}>
+        <View style={s.cardHeaderLeft}>
+          <View style={s.outcomeBadge}>
+            <Ionicons
+              name={outcomeIcons[outcome] || 'ellipse-outline'}
+              size={14}
+              color={outcomeColors[outcome] || '#6b7280'}
+            />
+            <Text style={[s.outcomeText, { color: outcomeColors[outcome] || '#6b7280' }]}>
               {outcome}
             </Text>
           </View>
-          <Text style={styles.modeBadge}>{getModeLabel(item.mode)}</Text>
+          <Text style={s.modeBadge}>{getModeLabel(item.mode)}</Text>
         </View>
-        <View style={[styles.gradeBadge, { borderColor: gradeColors[grade] || '#6b7280' }]}>
-          <Text style={[styles.gradeText, { color: gradeColors[grade] || '#6b7280' }]}>
+        <View style={[s.gradeBadge, { borderColor: gradeColors[grade] || '#6b7280' }]}>
+          <Text style={[s.gradeText, { color: gradeColors[grade] || '#6b7280' }]}>
             {grade}
           </Text>
         </View>
       </View>
 
-      <Text style={styles.topic} numberOfLines={2}>{item.topic}</Text>
+      <Text style={s.topic} numberOfLines={2}>{item.topic}</Text>
 
-      <View style={styles.cardFooter}>
-        <Text style={styles.date}>{formatDate(item.startedAt)}</Text>
-        <Text style={styles.xp}>+{item.score?.xp ?? 0} XP</Text>
+      <View style={s.cardFooter}>
+        <Text style={s.date}>{formatDate(item.startedAt)}</Text>
+        <Text style={s.xp}>+{item.score?.xp ?? 0} XP</Text>
       </View>
 
       {item.agents && item.agents.length > 0 && (
-        <View style={styles.agentRow}>
+        <View style={s.agentRow}>
           {item.agents.slice(0, 4).map((agent, i) => (
-            <View key={i} style={styles.agentChip}>
-              <Text style={styles.agentDot}>
-                {agent.mode === 'ally' ? '🟢' : agent.mode === 'opponent' ? '🔴' : '⚪'}
-              </Text>
-              <Text style={styles.agentName}>{agent.name}</Text>
+            <View key={i} style={s.agentChip}>
+              <Ionicons
+                name={
+                  agent.mode === 'ally' ? 'shield-checkmark' :
+                  agent.mode === 'opponent' ? 'flash' :
+                  'ellipse-outline'
+                }
+                size={10}
+                color={
+                  agent.mode === 'ally' ? '#22c55e' :
+                  agent.mode === 'opponent' ? '#ef4444' :
+                  '#6b7280'
+                }
+              />
+              <Text style={s.agentName}>{agent.name}</Text>
             </View>
           ))}
         </View>
       )}
 
       {item.score && (
-        <View style={styles.scoreRow}>
-          <View style={styles.scoreItem}>
-            <Text style={styles.scoreLabel}>Logic</Text>
-            <Text style={styles.scoreValue}>{item.score.logic}</Text>
+        <View style={s.scoreRow}>
+          <View style={s.scoreItem}>
+            <Text style={s.scoreLabel}>Logic</Text>
+            <Text style={s.scoreValue}>{item.score.logic}</Text>
           </View>
-          <View style={styles.scoreItem}>
-            <Text style={styles.scoreLabel}>Defense</Text>
-            <Text style={styles.scoreValue}>{item.score.defense}</Text>
+          <View style={s.scoreItem}>
+            <Text style={s.scoreLabel}>Defense</Text>
+            <Text style={s.scoreValue}>{item.score.defense}</Text>
           </View>
-          <View style={styles.scoreItem}>
-            <Text style={styles.scoreLabel}>Consistency</Text>
-            <Text style={styles.scoreValue}>{item.score.consistency}</Text>
+          <View style={s.scoreItem}>
+            <Text style={s.scoreLabel}>Consistency</Text>
+            <Text style={s.scoreValue}>{item.score.consistency}</Text>
           </View>
-          <View style={styles.scoreItem}>
-            <Text style={styles.scoreLabel}>Total</Text>
-            <Text style={[styles.scoreValue, styles.scoreTotal]}>{item.score.total}</Text>
+          <View style={s.scoreItem}>
+            <Text style={s.scoreLabel}>Total</Text>
+            <Text style={[s.scoreValue, s.scoreTotal]}>{item.score.total}</Text>
           </View>
         </View>
       )}
@@ -146,21 +169,21 @@ function HistoryCard({ item }: { item: HistoryDebate }) {
 function LoadMoreFooter({ loading }: { loading: boolean }) {
   if (!loading) return null;
   return (
-    <View style={styles.loadMoreContainer}>
-      <ActivityIndicator size="small" color={Colors.accent.primary} />
-      <Text style={styles.loadMoreText}>Loading more...</Text>
+    <View style={s.loadMoreContainer}>
+      <ActivityIndicator size="small" color={Stitch.primary.container} />
+      <Text style={s.loadMoreText}>Loading more...</Text>
     </View>
   );
 }
 
 function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <View style={styles.errorContainer}>
-      <Text style={styles.errorEmoji}>⚠️</Text>
-      <Text style={styles.errorTitle}>Something went wrong</Text>
-      <Text style={styles.errorMessage}>{message}</Text>
-      <Pressable style={styles.retryButton} onPress={onRetry}>
-        <Text style={styles.retryButtonText}>Try Again</Text>
+    <View style={s.errorContainer}>
+      <Ionicons name="alert-circle-outline" size={56} color={Stitch.error.default} />
+      <Text style={s.errorTitle}>Something went wrong</Text>
+      <Text style={s.errorMessage}>{message}</Text>
+      <Pressable style={s.retryButton} onPress={onRetry}>
+        <Text style={s.retryButtonText}>Try Again</Text>
       </Pressable>
     </View>
   );
@@ -168,10 +191,10 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
 
 function EmptyState() {
   return (
-    <View style={styles.emptyState}>
-      <Text style={styles.emptyEmoji}>📝</Text>
-      <Text style={styles.emptyTitle}>No debates yet</Text>
-      <Text style={styles.emptyDescription}>
+    <View style={s.emptyState}>
+      <Ionicons name="library-outline" size={56} color={Stitch.text.outline} />
+      <Text style={s.emptyTitle}>No debates yet</Text>
+      <Text style={s.emptyDescription}>
         Your completed debates will appear here with scores and insights.
       </Text>
     </View>
@@ -198,11 +221,11 @@ export default function HistoryScreen() {
   // Initial loading state
   if (loading) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.title}>History</Text>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.accent.primary} />
-          <Text style={styles.loadingText}>Loading debates...</Text>
+      <View style={s.container}>
+        <Text style={s.title}>History</Text>
+        <View style={s.loadingContainer}>
+          <ActivityIndicator size="large" color={Stitch.primary.container} />
+          <Text style={s.loadingText}>Loading debates...</Text>
         </View>
       </View>
     );
@@ -211,8 +234,8 @@ export default function HistoryScreen() {
   // Error state
   if (error && debates.length === 0) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.title}>History</Text>
+      <View style={s.container}>
+        <Text style={s.title}>History</Text>
         <ErrorState message={error} onRetry={retry} />
       </View>
     );
@@ -221,30 +244,30 @@ export default function HistoryScreen() {
   // Empty state
   if (debates.length === 0) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.title}>History</Text>
+      <View style={s.container}>
+        <Text style={s.title}>History</Text>
         <EmptyState />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>History</Text>
-      <Text style={styles.subtitle}>{total} debate{total !== 1 ? 's' : ''} completed</Text>
+    <View style={s.container}>
+      <Text style={s.title}>History</Text>
+      <Text style={s.subtitle}>{total} debate{total !== 1 ? 's' : ''} completed</Text>
 
       <FlatList
         data={debates}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <HistoryCard item={item} />}
-        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + Spacing.xxl }]}
+        contentContainerStyle={[s.list, { paddingBottom: insets.bottom + Spacing.xxl }]}
         showsVerticalScrollIndicator={false}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ItemSeparatorComponent={() => <View style={s.separator} />}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={refresh}
-            tintColor={Colors.accent.primary}
+            tintColor={Stitch.primary.container}
           />
         }
         onEndReached={() => {
@@ -259,22 +282,22 @@ export default function HistoryScreen() {
 
 // ─── Styles ─────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const s = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background.primary,
+    backgroundColor: Stitch.bg.base,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.xl,
   },
   title: {
-    fontSize: Typography.fontSize.title,
-    fontWeight: Typography.fontWeight.bold as '700',
-    color: Colors.text.primary,
+    fontSize: 24,
+    fontWeight: '700',
+    color: Stitch.text.onBackground,
     marginBottom: Spacing.xs,
   },
   subtitle: {
-    fontSize: Typography.fontSize.md,
-    color: Colors.text.muted,
+    fontSize: 14,
+    color: Stitch.text.outline,
     marginBottom: Spacing.lg,
   },
   list: {
@@ -293,8 +316,8 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: Spacing.md,
-    fontSize: Typography.fontSize.md,
-    color: Colors.text.muted,
+    fontSize: 14,
+    color: Stitch.text.outline,
   },
 
   // Error
@@ -304,34 +327,31 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingBottom: Spacing.xxl,
   },
-  errorEmoji: {
-    fontSize: 48,
-    marginBottom: Spacing.lg,
-  },
   errorTitle: {
-    fontSize: Typography.fontSize.xl,
-    fontWeight: Typography.fontWeight.semibold as '600',
-    color: Colors.text.primary,
+    fontSize: 20,
+    fontWeight: '600',
+    color: Stitch.text.onBackground,
+    marginTop: Spacing.lg,
     marginBottom: Spacing.sm,
   },
   errorMessage: {
-    fontSize: Typography.fontSize.md,
-    color: Colors.text.secondary,
+    fontSize: 14,
+    color: Stitch.text.outline,
     textAlign: 'center',
-    lineHeight: Typography.lineHeight.lg,
+    lineHeight: 22,
     paddingHorizontal: Spacing.xl,
     marginBottom: Spacing.lg,
   },
   retryButton: {
-    backgroundColor: Colors.accent.primary,
+    backgroundColor: Stitch.primary.container,
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.sm,
     borderRadius: 10,
   },
   retryButtonText: {
-    fontSize: Typography.fontSize.md,
-    fontWeight: Typography.fontWeight.semibold as '600',
-    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#fff',
   },
 
   // Empty
@@ -341,21 +361,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingBottom: Spacing.xxl,
   },
-  emptyEmoji: {
-    fontSize: 48,
-    marginBottom: Spacing.lg,
-  },
   emptyTitle: {
-    fontSize: Typography.fontSize.xl,
-    fontWeight: Typography.fontWeight.semibold as '600',
-    color: Colors.text.primary,
+    fontSize: 20,
+    fontWeight: '600',
+    color: Stitch.text.onBackground,
+    marginTop: Spacing.lg,
     marginBottom: Spacing.sm,
   },
   emptyDescription: {
-    fontSize: Typography.fontSize.md,
-    color: Colors.text.secondary,
+    fontSize: 14,
+    color: Stitch.text.outline,
     textAlign: 'center',
-    lineHeight: Typography.lineHeight.lg,
+    lineHeight: 22,
     paddingHorizontal: Spacing.xl,
   },
 
@@ -368,17 +385,17 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   loadMoreText: {
-    fontSize: Typography.fontSize.sm,
-    color: Colors.text.muted,
+    fontSize: 12,
+    color: Stitch.text.outline,
   },
 
   // Card
   card: {
-    backgroundColor: Colors.background.secondary,
+    backgroundColor: Stitch.glass.bg,
     borderRadius: 12,
     padding: Spacing.md,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Stitch.glass.border,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -392,18 +409,21 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   outcomeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 2,
     borderRadius: 6,
     backgroundColor: 'rgba(255,255,255,0.05)',
   },
   outcomeText: {
-    fontSize: Typography.fontSize.sm,
-    fontWeight: Typography.fontWeight.bold as '700',
+    fontSize: 12,
+    fontWeight: '700',
   },
   modeBadge: {
-    fontSize: Typography.fontSize.xs,
-    color: Colors.text.muted,
+    fontSize: 11,
+    color: Stitch.text.outline,
     backgroundColor: 'rgba(255,255,255,0.05)',
     paddingHorizontal: Spacing.xs,
     paddingVertical: 2,
@@ -418,14 +438,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   gradeText: {
-    fontSize: Typography.fontSize.md,
-    fontWeight: Typography.fontWeight.bold as '700',
+    fontSize: 14,
+    fontWeight: '700',
   },
   topic: {
-    fontSize: Typography.fontSize.md,
-    color: Colors.text.primary,
+    fontSize: 14,
+    color: Stitch.text.onBackground,
     marginBottom: Spacing.sm,
-    lineHeight: Typography.lineHeight.lg,
+    lineHeight: 20,
   },
   cardFooter: {
     flexDirection: 'row',
@@ -433,13 +453,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   date: {
-    fontSize: Typography.fontSize.xs,
-    color: Colors.text.muted,
+    fontSize: 11,
+    color: Stitch.text.outline,
   },
   xp: {
-    fontSize: Typography.fontSize.sm,
-    color: Colors.accent.primary,
-    fontWeight: Typography.fontWeight.semibold as '600',
+    fontSize: 12,
+    color: Stitch.primary.container,
+    fontWeight: '600',
   },
   agentRow: {
     flexDirection: 'row',
@@ -454,14 +474,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     paddingVertical: 2,
     borderRadius: 8,
-  },
-  agentDot: {
-    fontSize: 10,
-    marginRight: 4,
+    gap: 4,
   },
   agentName: {
-    fontSize: Typography.fontSize.xs,
-    color: Colors.text.secondary,
+    fontSize: 11,
+    color: Stitch.text.outline,
   },
   scoreRow: {
     flexDirection: 'row',
@@ -469,7 +486,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     paddingTop: Spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    borderTopColor: Stitch.glass.border,
   },
   scoreItem: {
     alignItems: 'center',
@@ -477,15 +494,15 @@ const styles = StyleSheet.create({
   },
   scoreLabel: {
     fontSize: 10,
-    color: Colors.text.muted,
+    color: Stitch.text.outline,
     marginBottom: 2,
   },
   scoreValue: {
-    fontSize: Typography.fontSize.sm,
-    fontWeight: Typography.fontWeight.semibold as '600',
-    color: Colors.text.primary,
+    fontSize: 13,
+    fontWeight: '600',
+    color: Stitch.text.onBackground,
   },
   scoreTotal: {
-    color: Colors.accent.primary,
+    color: Stitch.primary.container,
   },
 });

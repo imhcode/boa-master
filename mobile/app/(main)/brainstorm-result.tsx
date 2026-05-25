@@ -30,6 +30,8 @@ import type {
 import { apiClient } from '../../src/utils/api';
 import { exportBrainstormPdf } from '../../src/utils/brainstorm-pdf';
 import { Clipboard } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import Colors from '../../src/theme/colors';
 
 interface SynthesisPayload {
   output: BrainstormOutput;
@@ -40,13 +42,15 @@ interface RevisionPayload {
   content: string[];
 }
 
-const SECTION_ICONS: Record<string, string> = {
-  coreIdea: '💡',
-  strengths: '💪',
-  weaknesses: '⚠️',
-  opportunities: '🚀',
-  risks: '🔍',
-  nextSteps: '📌',
+// ─── Section Icons (Ionicons) ──────────────────────────────
+
+const SECTION_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  coreIdea: 'bulb-outline',
+  strengths: 'fitness-outline',
+  weaknesses: 'alert-circle-outline',
+  opportunities: 'rocket-outline',
+  risks: 'search-outline',
+  nextSteps: 'flag-outline',
 };
 
 const SECTION_LABELS: Record<string, string> = {
@@ -59,15 +63,15 @@ const SECTION_LABELS: Record<string, string> = {
 };
 
 // --- BMAD Enhanced Section Constants ---
-const ENHANCED_SECTION_ICONS: Record<string, string> = {
-  summary: '📝',
-  strengths: '💪',
-  weaknesses: '⚠️',
-  opportunities: '🚀',
-  risks: '🔍',
-  suggestions: '💡',
-  unansweredQuestions: '❓',
-  nextSteps: '📌',
+const ENHANCED_SECTION_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  summary: 'document-text-outline',
+  strengths: 'fitness-outline',
+  weaknesses: 'alert-circle-outline',
+  opportunities: 'rocket-outline',
+  risks: 'search-outline',
+  suggestions: 'bulb-outline',
+  unansweredQuestions: 'help-circle-outline',
+  nextSteps: 'flag-outline',
 };
 
 const ENHANCED_SECTION_LABELS: Record<string, string> = {
@@ -218,7 +222,7 @@ export default function BrainstormResultScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <Stack.Screen options={{ title: '📋 Ringkasan Brainstorm' }} />
+        <Stack.Screen options={{ title: 'Ringkasan Brainstorm' }} />
         <ActivityIndicator size="large" color="#6C5CE7" />
         <Text style={styles.loadingText}>Menyusun ringkasan...</Text>
       </SafeAreaView>
@@ -228,7 +232,7 @@ export default function BrainstormResultScreen() {
   if (error || !output) {
     return (
       <SafeAreaView style={styles.container}>
-        <Stack.Screen options={{ title: '📋 Ringkasan Brainstorm' }} />
+        <Stack.Screen options={{ title: 'Ringkasan Brainstorm' }} />
         <Text style={styles.errorText}>{error || 'Ringkuman belum tersedia'}</Text>
       </SafeAreaView>
     );
@@ -246,7 +250,7 @@ export default function BrainstormResultScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
-      <Stack.Screen options={{ title: '📋 Ringkasan Brainstorm' }} />
+      <Stack.Screen options={{ title: 'Ringkasan Brainstorm' }} />
 
       {/* Header */}
       <View style={styles.header}>
@@ -256,13 +260,16 @@ export default function BrainstormResultScreen() {
         </Text>
         <View style={styles.headerActions}>
           <Pressable style={styles.shareBtn} onPress={handlePdf}>
-            <Text style={styles.shareBtnText}>📄 PDF</Text>
+            <Ionicons name="document-text-outline" size={14} color={Colors.text.muted} />
+            <Text style={styles.shareBtnText}>PDF</Text>
           </Pressable>
           <Pressable style={styles.shareBtn} onPress={handleShareLink}>
-            <Text style={styles.shareBtnText}>🔗 Link</Text>
+            <Ionicons name="link-outline" size={14} color={Colors.text.muted} />
+            <Text style={styles.shareBtnText}>Link</Text>
           </Pressable>
           <Pressable style={styles.shareBtn} onPress={handleShare}>
-            <Text style={styles.shareBtnText}>📤 Share</Text>
+            <Ionicons name="share-outline" size={14} color={Colors.text.muted} />
+            <Text style={styles.shareBtnText}>Share</Text>
           </Pressable>
         </View>
       </View>
@@ -278,7 +285,7 @@ export default function BrainstormResultScreen() {
               return (
                 <View key={key} style={styles.sectionCard}>
                   <Pressable style={styles.sectionHeader} onPress={() => setExpandedSection(isExpanded ? null : key)}>
-                    <Text style={styles.sectionIcon}>{SECTION_ICONS[key] ?? '📌'}</Text>
+                    <Ionicons name={SECTION_ICONS[key] ?? 'flag-outline'} size={18} color={Colors.accent.primary} style={styles.sectionIcon} />
                     <View style={styles.sectionTitleWrap}>
                       <Text style={styles.sectionTitle}>{SECTION_LABELS[key] ?? key}</Text>
                       <Text style={styles.sectionCount}>{items.length} item{items.length !== 1 ? 's' : ''}</Text>
@@ -295,7 +302,8 @@ export default function BrainstormResultScreen() {
                       ))}
                       {!isThisRevising && (
                         <Pressable style={styles.reviseBtn} onPress={() => setRevisingSection(key)}>
-                          <Text style={styles.reviseBtnText}>✏️ Request Revision</Text>
+                          <Ionicons name="create-outline" size={14} color={Colors.accent.primary} style={styles.reviseBtnText} />
+                          <Text style={styles.reviseBtnText}>Request Revision</Text>
                         </Pressable>
                       )}
                       {isThisRevising && (
@@ -315,7 +323,8 @@ export default function BrainstormResultScreen() {
                               onPress={handleRevise}
                               disabled={!feedback.trim() || revising}
                             >
-                              <Text style={styles.reviseSubmitText}>{revising ? '⏳ Revising...' : '✅ Submit'}</Text>
+                              <Ionicons name={revising ? 'hourglass-outline' : 'checkmark-circle-outline'} size={14} color={Colors.accent.primary} style={styles.reviseSubmitText} />
+                              <Text style={styles.reviseSubmitText}>{revising ? 'Revising...' : 'Submit'}</Text>
                             </Pressable>
                             <Pressable style={styles.reviseCancelBtn} onPress={() => { setRevisingSection(null); setFeedback(''); }}>
                               <Text style={styles.reviseCancelText}>Cancel</Text>
@@ -360,7 +369,7 @@ export default function BrainstormResultScreen() {
             {enhancedOutput.topIdeas.length > 0 && (
               <View style={styles.sectionCard}>
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionIcon}>🏆</Text>
+                  <Ionicons name="trophy-outline" size={20} color={Colors.accent.primary} style={styles.sectionIcon} />
                   <View style={styles.sectionTitleWrap}>
                     <Text style={styles.sectionTitle}>Top Ideas</Text>
                   </View>
@@ -380,7 +389,7 @@ export default function BrainstormResultScreen() {
             {enhancedOutput.breakthroughs.length > 0 && (
               <View style={styles.sectionCard}>
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionIcon}>💥</Text>
+                  <Ionicons name="flash-outline" size={20} color={Colors.accent.primary} style={styles.sectionIcon} />
                   <View style={styles.sectionTitleWrap}>
                     <Text style={styles.sectionTitle}>Breakthrough Concepts</Text>
                   </View>
@@ -388,7 +397,7 @@ export default function BrainstormResultScreen() {
                 <View style={styles.sectionBody}>
                   {enhancedOutput.breakthroughs.map((item, i) => (
                     <View key={i} style={styles.itemRow}>
-                      <Text style={styles.itemBullet}>✨</Text>
+                      <Ionicons name="sparkles-outline" size={12} color={Colors.accent.primary} style={styles.itemBullet} />
                       <Text style={styles.itemText}>{item}</Text>
                     </View>
                   ))}
@@ -400,7 +409,7 @@ export default function BrainstormResultScreen() {
             {enhancedOutput.quickWins.length > 0 && (
               <View style={styles.sectionCard}>
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionIcon}>⚡</Text>
+                  <Ionicons name="bulb-outline" size={20} color={Colors.accent.primary} style={styles.sectionIcon} />
                   <View style={styles.sectionTitleWrap}>
                     <Text style={styles.sectionTitle}>Quick Wins</Text>
                   </View>
@@ -408,7 +417,7 @@ export default function BrainstormResultScreen() {
                 <View style={styles.sectionBody}>
                   {enhancedOutput.quickWins.map((item, i) => (
                     <View key={i} style={styles.itemRow}>
-                      <Text style={styles.itemBullet}>✓</Text>
+                      <Ionicons name="checkmark" size={12} color={Colors.accent.primary} style={styles.itemBullet} />
                       <Text style={styles.itemText}>{item}</Text>
                     </View>
                   ))}
@@ -423,7 +432,7 @@ export default function BrainstormResultScreen() {
                   style={styles.sectionHeader}
                   onPress={() => setExpandedSection(expandedSection === `cluster_${ci}` ? null : `cluster_${ci}`)}
                 >
-                  <Text style={styles.sectionIcon}>🧩</Text>
+                  <Ionicons name="extension-puzzle-outline" size={20} color={Colors.accent.primary} style={styles.sectionIcon} />
                   <View style={styles.sectionTitleWrap}>
                     <Text style={styles.sectionTitle}>{cluster.theme}</Text>
                     <Text style={styles.sectionCount}>{cluster.ideas.length} ideas</Text>
@@ -440,7 +449,8 @@ export default function BrainstormResultScreen() {
                     ))}
                     {cluster.connections.length > 0 && (
                       <View style={styles.connectionsWrap}>
-                        <Text style={styles.connectionsLabel}>🔗 Connections:</Text>
+                        <Ionicons name="link-outline" size={12} color={Colors.accent.primary} style={styles.connectionsLabel} />
+                        <Text style={styles.connectionsLabel}>Connections:</Text>
                         {cluster.connections.map((c, i) => (
                           <Text key={i} style={styles.connectionText}>{c}</Text>
                         ))}
@@ -455,7 +465,7 @@ export default function BrainstormResultScreen() {
             {enhancedOutput.actionPlans.length > 0 && (
               <View style={styles.sectionCard}>
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionIcon}>📋</Text>
+                  <Ionicons name="clipboard-outline" size={20} color={Colors.accent.primary} style={styles.sectionIcon} />
                   <View style={styles.sectionTitleWrap}>
                     <Text style={styles.sectionTitle}>Action Plans</Text>
                   </View>
@@ -493,7 +503,7 @@ export default function BrainstormResultScreen() {
                 return (
                   <View key={sectionKey} style={styles.sectionCard}>
                     <Pressable style={styles.sectionHeader} onPress={() => setExpandedSection(isExpanded ? null : sectionKey)}>
-                      <Text style={styles.sectionIcon}>{ENHANCED_SECTION_ICONS[sectionKey] ?? '📌'}</Text>
+                      <Ionicons name={ENHANCED_SECTION_ICONS[sectionKey] ?? 'flag-outline'} size={18} color={Colors.accent.primary} style={styles.sectionIcon} />
                       <View style={styles.sectionTitleWrap}>
                         <Text style={styles.sectionTitle}>{ENHANCED_SECTION_LABELS[sectionKey] ?? sectionKey}</Text>
                       </View>
@@ -511,7 +521,7 @@ export default function BrainstormResultScreen() {
               return (
                 <View key={sectionKey} style={styles.sectionCard}>
                   <Pressable style={styles.sectionHeader} onPress={() => setExpandedSection(isExpanded ? null : sectionKey)}>
-                    <Text style={styles.sectionIcon}>{ENHANCED_SECTION_ICONS[sectionKey] ?? '📌'}</Text>
+                    <Ionicons name={ENHANCED_SECTION_ICONS[sectionKey] ?? 'flag-outline'} size={18} color={Colors.accent.primary} style={styles.sectionIcon} />
                     <View style={styles.sectionTitleWrap}>
                       <Text style={styles.sectionTitle}>{ENHANCED_SECTION_LABELS[sectionKey] ?? sectionKey}</Text>
                       <Text style={styles.sectionCount}>{(items as string[]).length} item{(items as string[]).length !== 1 ? 's' : ''}</Text>
@@ -528,7 +538,8 @@ export default function BrainstormResultScreen() {
                       ))}
                       {!isThisRevising && (
                         <Pressable style={styles.reviseBtn} onPress={() => setRevisingSection(sectionKey)}>
-                          <Text style={styles.reviseBtnText}>✏️ Request Revision</Text>
+                          <Ionicons name="create-outline" size={14} color={Colors.accent.primary} style={styles.reviseBtnText} />
+                          <Text style={styles.reviseBtnText}>Request Revision</Text>
                         </Pressable>
                       )}
                       {isThisRevising && (
@@ -548,7 +559,8 @@ export default function BrainstormResultScreen() {
                               onPress={handleRevise}
                               disabled={!feedback.trim() || revising}
                             >
-                              <Text style={styles.reviseSubmitText}>{revising ? '⏳ Revising...' : '✅ Submit'}</Text>
+                              <Ionicons name={revising ? 'hourglass-outline' : 'checkmark-circle-outline'} size={14} color={Colors.accent.primary} style={styles.reviseSubmitText} />
+                              <Text style={styles.reviseSubmitText}>{revising ? 'Revising...' : 'Submit'}</Text>
                             </Pressable>
                             <Pressable style={styles.reviseCancelBtn} onPress={() => { setRevisingSection(null); setFeedback(''); }}>
                               <Text style={styles.reviseCancelText}>Cancel</Text>
@@ -574,7 +586,7 @@ export default function BrainstormResultScreen() {
             return (
               <View key={sectionKey} style={styles.sectionCard}>
                 <Pressable style={styles.sectionHeader} onPress={() => setExpandedSection(isExpanded ? null : sectionKey)}>
-                  <Text style={styles.sectionIcon}>📌</Text>
+                  <Ionicons name="flag-outline" size={20} color={Colors.accent.primary} style={styles.sectionIcon} />
                   <View style={styles.sectionTitleWrap}>
                     <Text style={styles.sectionTitle}>{sectionKey}</Text>
                     <Text style={styles.sectionCount}>{items.length} item{items.length !== 1 ? 's' : ''}</Text>

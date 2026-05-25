@@ -4,8 +4,8 @@
 // Receives idea from route params (idea-input screen)
 // ============================================================
 
-import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -18,17 +18,18 @@ import {
   Text,
   TextInput,
   View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
-import Colors from "../../src/theme/colors";
-import Spacing from "../../src/theme/spacing";
-import Typography from "../../src/theme/typography";
-import { PERSONAS, type PersonaConfig } from "../../src/data/personas";
-import PersonaCard from "../../src/components/PersonaCard";
-import DifficultyBadge from "../../src/components/DifficultyBadge";
-import { apiClient } from "../../src/utils/api";
-import { useUIStore } from "../../src/store/uiStore";
+import Colors from '../../src/theme/colors';
+import Spacing from '../../src/theme/spacing';
+import Typography from '../../src/theme/typography';
+import { PERSONAS, type PersonaConfig } from '../../src/data/personas';
+import PersonaCard from '../../src/components/PersonaCard';
+import DifficultyBadge from '../../src/components/DifficultyBadge';
+import { apiClient } from '../../src/utils/api';
+import { useUIStore } from '../../src/store/uiStore';
 
 // --- Filter tabs ---
 
@@ -216,24 +217,24 @@ export default function PersonaSelectScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.backText}>← Back</Text>
+          <Ionicons name="arrow-back" size={24} color={Colors.text.secondary} />
         </Pressable>
         <Text style={styles.headerTitle}>
           {isAllyMode ? 'Ally Mode' : isMultiMode ? 'Free-for-All' : 'Choose Opponents'}
         </Text>
         <Text style={styles.headerSubtitle}>
           {isAllyMode
-            ? '🤝 Pick 1 Ally + ⚔️ 2–3 Opponents (long press to toggle)'
+            ? ' Pick 1 Ally +  2–3 Opponents (long press to toggle)'
             : isMultiMode
-            ? '🔥 Select 2–4 opponents — no allies here'
-            : '⚔️ Pick 1 opponent for a classic debate'}
+              ? ' Select 2–4 opponents — no allies here'
+              : ' Pick 1 opponent for a classic debate'}
         </Text>
       </View>
 
       {/* Idea Preview Card */}
       <View style={styles.ideaPreview}>
         <View style={styles.ideaPreviewLabel}>
-          <Text style={styles.ideaPreviewEmoji}>💬</Text>
+          <Ionicons name="chatbubble-outline" size={14} color={Colors.text.muted} style={styles.ideaPreviewEmoji} />
           <Text style={styles.ideaPreviewLabelText}>Your idea</Text>
           <Pressable
             onPress={handleEditIdea}
@@ -296,9 +297,9 @@ export default function PersonaSelectScreen() {
           <Text style={styles.selectionText}>
             {selectedSize} of {maxAgents} selected
           </Text>
-          {hasAlly && <Text style={styles.allyText}> 🤝</Text>}
-          {isAllyMode && !hasAlly && selectedSize > 0 && <Text style={styles.noAllyText}> ⚠️ Need ally</Text>}
-          {isAllyMode && hasAlly && !hasFoe && selectedSize > 1 && <Text style={styles.noAllyText}> ⚠️ Need foe</Text>}
+          {hasAlly && <Ionicons name="people" size={16} color={Colors.text.secondary} style={styles.allyText} />}
+          {isAllyMode && !hasAlly && selectedSize > 0 && <Ionicons name="alert-circle-outline" size={16} color={Colors.warning} style={styles.noAllyText} />}
+          {isAllyMode && hasAlly && !hasFoe && selectedSize > 1 && <Ionicons name="alert-circle-outline" size={16} color={Colors.warning} style={styles.noAllyText} />}
           {isAtLimit && <Text style={styles.limitText}>— limit reached</Text>}
         </View>
         {selectedSize > 0 && (
@@ -329,7 +330,7 @@ export default function PersonaSelectScreen() {
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Text style={styles.emptyEmoji}>🔍</Text>
+            <Ionicons name="search-outline" size={40} color={Colors.text.muted} style={styles.emptyEmoji} />
             <Text style={styles.emptyTitle}>No personas found</Text>
             <Text style={styles.emptySubtitle}>
               Try adjusting your search or filters

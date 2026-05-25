@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
@@ -187,7 +188,7 @@ export default function ReplayScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
           <Pressable onPress={() => router.back()}>
-            <Text style={styles.backButton}>← Back</Text>
+            <Ionicons name="arrow-back" size={24} color={Colors.accent.primary} />
           </Pressable>
           <Text style={styles.headerTitle}>Replay</Text>
           <View style={{ width: 60 }} />
@@ -205,13 +206,13 @@ export default function ReplayScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
           <Pressable onPress={() => router.back()}>
-            <Text style={styles.backButton}>← Back</Text>
+            <Ionicons name="arrow-back" size={24} color={Colors.accent.primary} />
           </Pressable>
           <Text style={styles.headerTitle}>Replay</Text>
           <View style={{ width: 60 }} />
         </View>
         <View style={styles.emptyState}>
-          <Text style={styles.emptyEmoji}>🔍</Text>
+          <Ionicons name="search-outline" size={48} color={Colors.text.muted} style={styles.emptyEmoji} />
           <Text style={styles.emptyTitle}>Debate not found</Text>
           <Text style={styles.errorText}>{error}</Text>
           <Pressable style={styles.retryButton} onPress={() => router.back()}>
@@ -227,7 +228,7 @@ export default function ReplayScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Pressable onPress={() => router.back()}>
-          <Text style={styles.backButton}>← Back</Text>
+          <Ionicons name="arrow-back" size={24} color={Colors.accent.primary} />
         </Pressable>
         <Text style={styles.headerTitle} numberOfLines={1}>
           {replayData.topic}
@@ -274,10 +275,10 @@ export default function ReplayScreen() {
                 </View>
                 <View style={styles.badgeRow}>
                   {item.clash && (
-                    <Text style={styles.clashBadge}>⚡ CLASH</Text>
+                    <Ionicons name="flash" size={10} color="#ef4444" style={styles.clashBadge} />
                   )}
                   <Text style={styles.strengthBadge}>
-                    {item.strength === 'strong' ? '💪' : item.strength === 'weak' ? '😰' : '💬'}
+                    {item.strength === 'strong' ? <Ionicons name="barbell" size={14} /> : item.strength === 'weak' ? <Ionicons name="sad-outline" size={14} /> : <Ionicons name="chatbubble-outline" size={14} />}
                   </Text>
                   <Text style={styles.timeText}>{formatTimestamp(item.timestamp)}</Text>
                 </View>
@@ -411,9 +412,11 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#ef4444',
     fontWeight: Typography.fontWeight.bold as '700',
+    marginRight: 4,
   },
   strengthBadge: {
     fontSize: 14,
+    marginRight: 4,
   },
   timeText: {
     fontSize: Typography.fontSize.xs,

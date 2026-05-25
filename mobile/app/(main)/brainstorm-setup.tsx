@@ -227,7 +227,7 @@ export default function BrainstormSetupScreen() {
         {/* Header */}
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} hitSlop={12}>
-            <Text style={styles.backText}>← Back</Text>
+            <Ionicons name="arrow-back" size={24} color={Colors.text.secondary} />
           </Pressable>
           <View style={styles.headerRow}>
             <Ionicons name="bulb" size={28} color={Colors.accent.secondary} />

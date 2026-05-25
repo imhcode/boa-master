@@ -15,6 +15,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import Colors from '../../src/theme/colors';
 import Spacing from '../../src/theme/spacing';
@@ -164,7 +165,7 @@ export default function VerifyPinScreen() {
     >
       <View style={styles.content}>
         <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.backText}>← Back</Text>
+          <Ionicons name="arrow-back" size={24} color={Colors.text.secondary} />
         </Pressable>
 
         <Text style={styles.title}>Verify Email</Text>
@@ -208,7 +209,8 @@ export default function VerifyPinScreen() {
 
         {success && (
           <View style={styles.statusContainer}>
-            <Text style={styles.successText}>✓ Verified!</Text>
+            <Ionicons name="checkmark-circle" size={20} color={Colors.success} />
+            <Text style={styles.successText}>Verified!</Text>
           </View>
         )}
 

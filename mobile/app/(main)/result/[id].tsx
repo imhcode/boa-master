@@ -4,8 +4,8 @@
 // Route: /(main)/result/[id]
 // ============================================================
 
-import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams, router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { Clipboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
@@ -248,18 +249,18 @@ export default function ResultScreen() {
   if (!debate?.result) {
     return (
       <View style={styles.container}>
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyEmoji}>{fetching ? '⏳' : '🔍'}</Text>
-          <Text style={styles.emptyTitle}>{fetching ? 'Loading...' : 'Result Not Found'}</Text>
-          {!fetching && (
-            <Text style={styles.emptyDescription}>
-              This debate result could not be found.
-            </Text>
-          )}
-          <Pressable style={styles.primaryButton} onPress={handleBackHome}>
-            <Text style={styles.primaryButtonText}>Back to Home</Text>
-          </Pressable>
-        </View>
+      <View style={styles.emptyState}>
+        <Ionicons name={fetching ? "hourglass-outline" : "search-outline"} size={48} color={Colors.text.muted} style={styles.emptyEmoji} />
+        <Text style={styles.emptyTitle}>{fetching ? 'Loading...' : 'Result Not Found'}</Text>
+        {!fetching && (
+          <Text style={styles.emptyDescription}>
+            This debate result could not be found.
+          </Text>
+        )}
+        <Pressable style={styles.primaryButton} onPress={handleBackHome}>
+          <Text style={styles.primaryButtonText}>Back to Home</Text>
+        </Pressable>
+      </View>
       </View>
     );
   }
@@ -409,10 +410,12 @@ export default function ResultScreen() {
             <Text style={styles.primaryButtonText}>Debate Again</Text>
           </Pressable>
           <Pressable style={styles.secondaryButton} onPress={handleExportPdf}>
-            <Text style={styles.secondaryButtonText}>📄 Export PDF</Text>
+            <Ionicons name="document-text-outline" size={16} color={Colors.text.muted} style={styles.secondaryButtonText} />
+            <Text style={styles.secondaryButtonText}>Export PDF</Text>
           </Pressable>
           <Pressable style={styles.secondaryButton} onPress={handleShareLink}>
-            <Text style={styles.secondaryButtonText}>🔗 Bagikan Link</Text>
+            <Ionicons name="link-outline" size={16} color={Colors.text.muted} style={styles.secondaryButtonText} />
+            <Text style={styles.secondaryButtonText}>Bagikan Link</Text>
           </Pressable>
           <Pressable style={styles.textButton} onPress={handleBackHome}>
             <Text style={styles.textButtonText}>Back to Home</Text>

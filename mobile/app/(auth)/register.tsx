@@ -15,6 +15,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import Colors from '../../src/theme/colors';
 import Spacing from '../../src/theme/spacing';
@@ -82,7 +83,7 @@ export default function RegisterScreen() {
       <View style={styles.content}>
         {/* Header */}
         <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.backText}>← Back</Text>
+          <Ionicons name="arrow-back" size={24} color={Colors.text.secondary} />
         </Pressable>
 
         <Text style={styles.title}>Create Account</Text>
