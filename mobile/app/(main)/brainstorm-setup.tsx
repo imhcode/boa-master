@@ -711,6 +711,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700' as const,
     lineHeight: Typography.lineHeight.md,
-    color: Colors.text.inverse,
+    color: Colors.text.primary,
   },
 });

@@ -17,10 +17,10 @@ import {
   ViewToken,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Ionicons } from '@expo/vector-icons';
 
-import Colors from '../../src/theme/colors';
+import Stitch from '../../src/theme/stitch';
 import Spacing from '../../src/theme/spacing';
-import Typography from '../../src/theme/typography';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -30,7 +30,8 @@ interface OnboardingPage {
   id: string;
   title: string;
   description: string;
-  emoji: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  color: string;
 }
 
 const PAGES: OnboardingPage[] = [
@@ -39,21 +40,24 @@ const PAGES: OnboardingPage[] = [
     title: 'What is BY ONE AYO?',
     description:
       'A multiplayer AI debate engine where AI personas challenge your ideas. They can attack, defend, and even form coalitions against you.',
-    emoji: '⚔️',
+    icon: 'chatbubbles-outline',
+    color: Stitch.primary.container,
   },
   {
     id: 'how',
     title: 'How It Works',
     description:
       'Present your idea. AI agents will critique it from different perspectives. Watch tension rise, manage your heart rate, and counter arguments to win them over.',
-    emoji: '🧠',
+    icon: 'compass-outline',
+    color: Stitch.secondary.container,
   },
   {
     id: 'start',
     title: 'Start Debating',
     description:
       'Choose your opponents. Defend your ideas. Survive the pressure. Can you convince them all?',
-    emoji: '🔥',
+    icon: 'play-outline',
+    color: Stitch.tertiary.default,
   },
 ];
 
@@ -62,7 +66,9 @@ const PAGES: OnboardingPage[] = [
 function OnboardingCard({ page }: { page: OnboardingPage }) {
   return (
     <View style={styles.card}>
-      <Text style={styles.emoji}>{page.emoji}</Text>
+      <View style={[styles.iconCircle, { backgroundColor: page.color + '20' }]}>
+        <Ionicons name={page.icon} size={48} color={page.color} />
+      </View>
       <Text style={styles.title}>{page.title}</Text>
       <Text style={styles.description}>{page.description}</Text>
     </View>
@@ -130,19 +136,22 @@ export default function OnboardingScreen() {
 
       {/* Dots indicator */}
       <View style={styles.dotsContainer}>
-        {PAGES.map((_, index) => (
+        {PAGES.map((page, index) => (
           <View
             key={index}
             style={[
               styles.dot,
-              index === currentPage && styles.dotActive,
+              index === currentPage && { backgroundColor: page.color, width: 24 },
             ]}
           />
         ))}
       </View>
 
       {/* CTA button */}
-      <Pressable style={styles.button} onPress={handleNext}>
+      <Pressable
+        style={[styles.button, { backgroundColor: PAGES[currentPage].color }]}
+        onPress={handleNext}
+      >
         <Text style={styles.buttonText}>
           {isLastPage ? 'Start First Debate' : 'Next'}
         </Text>
@@ -154,14 +163,14 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background.primary,
+    backgroundColor: Stitch.bg.base,
     paddingTop: Spacing.xl,
     paddingBottom: Spacing.xxl,
     paddingHorizontal: Spacing.lg,
   },
   skipText: {
-    fontSize: Typography.fontSize.md,
-    color: Colors.text.muted,
+    fontSize: 14,
+    color: Stitch.text.outline,
     textAlign: 'right',
     marginBottom: Spacing.lg,
   },
@@ -171,22 +180,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: Spacing.lg,
   },
-  emoji: {
-    fontSize: 64,
-    marginBottom: Spacing.xl,
+  iconCircle: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.xxl,
   },
   title: {
-    fontSize: Typography.fontSize.title,
-    fontWeight: Typography.fontWeight.bold as '700',
-    color: Colors.text.primary,
+    fontSize: 24,
+    fontWeight: '700',
+    color: Stitch.text.onBackground,
     textAlign: 'center',
     marginBottom: Spacing.md,
   },
   description: {
-    fontSize: Typography.fontSize.lg,
-    color: Colors.text.secondary,
+    fontSize: 16,
+    color: Stitch.text.outline,
     textAlign: 'center',
-    lineHeight: Typography.lineHeight.xl,
+    lineHeight: 24,
   },
   dotsContainer: {
     flexDirection: 'row',
@@ -198,22 +211,17 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: Colors.border,
-  },
-  dotActive: {
-    backgroundColor: Colors.accent.primary,
-    width: 24,
+    backgroundColor: Stitch.glass.border,
   },
   button: {
-    backgroundColor: Colors.accent.primary,
     paddingVertical: Spacing.md,
     borderRadius: 12,
     alignItems: 'center',
     marginHorizontal: Spacing.lg,
   },
   buttonText: {
-    fontSize: Typography.fontSize.lg,
-    fontWeight: Typography.fontWeight.semibold as '600',
-    color: Colors.text.primary,
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#fff',
   },
 });

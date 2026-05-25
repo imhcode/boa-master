@@ -16,10 +16,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
-import Colors from '../../src/theme/colors';
+import Stitch from '../../src/theme/stitch';
 import Spacing from '../../src/theme/spacing';
-import Typography from '../../src/theme/typography';
 
 const DEFAULT_IDEA = 'Aku punya ide aplikasi baru...';
 
@@ -40,7 +40,7 @@ export default function FirstDebateScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.backText}>← Back</Text>
+          <Ionicons name="arrow-back" size={24} color={Stitch.text.onBackground} />
         </Pressable>
       </View>
 
@@ -60,7 +60,7 @@ export default function FirstDebateScreen() {
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
             placeholder="What's your idea?"
-            placeholderTextColor={Colors.text.muted}
+            placeholderTextColor={Stitch.text.outline}
             multiline
             autoFocus
           />
@@ -71,17 +71,19 @@ export default function FirstDebateScreen() {
           <Text style={styles.personaLabel}>Your opponents:</Text>
           <View style={styles.personaRow}>
             <View style={styles.personaChip}>
-              <Text style={styles.personaChipText}>🤔 Skeptic</Text>
+              <Ionicons name="help-circle-outline" size={14} color={Stitch.text.onBackground} />
+              <Text style={styles.personaChipText}>Skeptic</Text>
             </View>
             <View style={styles.personaChip}>
-              <Text style={styles.personaChipText}>👔 CEO</Text>
+              <Ionicons name="briefcase-outline" size={14} color={Stitch.text.onBackground} />
+              <Text style={styles.personaChipText}>CEO</Text>
             </View>
           </View>
         </View>
 
         {/* Tutorial Hint */}
         <View style={styles.hintBox}>
-          <Text style={styles.hintEmoji}>💡</Text>
+          <Ionicons name="bulb-outline" size={20} color={Stitch.tertiary.default} />
           <Text style={styles.hintText}>
             Watch the tension bar and alignment indicators — they show how the
             AI is reacting to your arguments
@@ -94,7 +96,8 @@ export default function FirstDebateScreen() {
           onPress={handleStartDebate}
           disabled={!idea.trim()}
         >
-          <Text style={styles.buttonText}>Start Debate →</Text>
+          <Text style={styles.buttonText}>Start Debate</Text>
+          <Ionicons name="arrow-forward" size={18} color="#fff" />
         </Pressable>
       </View>
     </KeyboardAvoidingView>
@@ -104,15 +107,11 @@ export default function FirstDebateScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background.primary,
+    backgroundColor: Stitch.bg.base,
   },
   header: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
-  },
-  backText: {
-    fontSize: Typography.fontSize.md,
-    color: Colors.text.secondary,
   },
   content: {
     flex: 1,
@@ -120,31 +119,31 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.xl,
   },
   title: {
-    fontSize: Typography.fontSize.title,
-    fontWeight: Typography.fontWeight.bold as '700',
-    color: Colors.text.primary,
+    fontSize: 24,
+    fontWeight: '700',
+    color: Stitch.text.onBackground,
     marginBottom: Spacing.sm,
   },
   subtitle: {
-    fontSize: Typography.fontSize.lg,
-    color: Colors.text.secondary,
+    fontSize: 16,
+    color: Stitch.text.outline,
     marginBottom: Spacing.xl,
   },
   inputContainer: {
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Stitch.glass.border,
     borderRadius: 12,
     padding: Spacing.md,
     marginBottom: Spacing.xl,
     minHeight: 100,
-    backgroundColor: Colors.background.secondary,
+    backgroundColor: Stitch.bg.low,
   },
   inputFocused: {
-    borderColor: Colors.accent.primary,
+    borderColor: Stitch.primary.container,
   },
   input: {
-    fontSize: Typography.fontSize.lg,
-    color: Colors.text.primary,
+    fontSize: 16,
+    color: Stitch.text.onBackground,
     flex: 1,
     textAlignVertical: 'top',
   },
@@ -152,8 +151,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   personaLabel: {
-    fontSize: Typography.fontSize.sm,
-    color: Colors.text.muted,
+    fontSize: 12,
+    color: Stitch.text.outline,
     marginBottom: Spacing.sm,
     textTransform: 'uppercase',
     letterSpacing: 1,
@@ -163,19 +162,22 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   personaChip: {
-    backgroundColor: Colors.surface.default,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Stitch.bg.high,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: Stitch.glass.border,
+    gap: 6,
   },
   personaChipText: {
-    fontSize: Typography.fontSize.md,
-    color: Colors.text.primary,
+    fontSize: 14,
+    color: Stitch.text.onBackground,
   },
   hintBox: {
-    backgroundColor: Colors.surface.elevated,
+    backgroundColor: Stitch.bg.high,
     borderRadius: 12,
     padding: Spacing.md,
     marginBottom: Spacing.xl,
@@ -183,29 +185,29 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     alignItems: 'flex-start',
     borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  hintEmoji: {
-    fontSize: 20,
+    borderColor: Stitch.glass.border,
   },
   hintText: {
-    fontSize: Typography.fontSize.md,
-    color: Colors.text.secondary,
+    fontSize: 14,
+    color: Stitch.text.outline,
     flex: 1,
-    lineHeight: Typography.lineHeight.md,
+    lineHeight: 20,
   },
   button: {
-    backgroundColor: Colors.accent.primary,
+    backgroundColor: Stitch.primary.container,
     paddingVertical: Spacing.md,
     borderRadius: 12,
     alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
   },
   buttonDisabled: {
     opacity: 0.4,
   },
   buttonText: {
-    fontSize: Typography.fontSize.lg,
-    fontWeight: Typography.fontWeight.semibold as '600',
-    color: Colors.text.primary,
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#fff',
   },
 });

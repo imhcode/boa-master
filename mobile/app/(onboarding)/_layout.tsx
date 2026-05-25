@@ -5,14 +5,14 @@
 
 import { Stack } from 'expo-router';
 
-import Colors from '../../src/theme/colors';
+import Stitch from '../../src/theme/stitch';
 
 export default function OnboardingLayout() {
   return (
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: Colors.background.primary },
+        contentStyle: { backgroundColor: Stitch.bg.base },
         animation: 'slide_from_right',
       }}
     >
