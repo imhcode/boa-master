@@ -13,6 +13,7 @@ import {
   Alert,
   Platform,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { exportBrainstormPdf } from '../utils/brainstorm-pdf';
 import type { BrainstormOutput } from '../types';
 
@@ -82,7 +83,7 @@ export default function ExportPdfButton({
         {loading ? (
           <ActivityIndicator size="small" color="#6c5ce7" />
         ) : (
-          <Text style={styles.compactIcon}>📄</Text>
+          <Ionicons name="document-outline" size={20} color="#6c5ce7" />
         )}
       </TouchableOpacity>
     );
@@ -102,7 +103,7 @@ export default function ExportPdfButton({
         </View>
       ) : (
         <View style={styles.content}>
-          <Text style={styles.icon}>📄</Text>
+          <Ionicons name="document-outline" size={18} color="#f0f0f5" />
           <Text style={styles.text}>{label}</Text>
         </View>
       )}
@@ -150,9 +151,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  icon: {
-    fontSize: 18,
-  },
   text: {
     color: '#f0f0f5',
     fontSize: 15,
@@ -167,8 +165,5 @@ const styles = StyleSheet.create({
     borderColor: '#2a2a4a',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  compactIcon: {
-    fontSize: 20,
   },
 });

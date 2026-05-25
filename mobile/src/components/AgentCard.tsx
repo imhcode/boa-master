@@ -6,6 +6,7 @@
 
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import Colors from '../theme/colors';
 import Spacing from '../theme/spacing';
@@ -46,10 +47,10 @@ function getModeConfig(mode: AgentMode): { label: string; color: string; bg: str
   }
 }
 
-function getAlignmentEmoji(alignment: number): string {
-  if (alignment > 40) return '\uD83E\uDD1D';     // handshake
-  if (alignment < -40) return '\u2694\uFE0F';    // crossed swords
-  return '\u2014';                                 // dash
+function getAlignmentIcon(alignment: number): { name: keyof typeof Ionicons.glyphMap; color: string } {
+  if (alignment > 40) return { name: 'hand-left-outline', color: Colors.alignment.ally };
+  if (alignment < -40) return { name: 'flash-outline', color: Colors.alignment.opponent };
+  return { name: 'remove-outline', color: Colors.text.muted };
 }
 
 // Avatar initial from agent name
@@ -114,15 +115,20 @@ export default function AgentCard({
           <Text style={styles.name} numberOfLines={1}>
             {name}
           </Text>
-          {getAlignmentEmoji(alignment)}
+          {(() => {
+            const icon = getAlignmentIcon(alignment);
+            return <Ionicons name={icon.name} size={14} color={icon.color} />;
+          })()}
         </View>
         <View style={styles.badges}>
           {/* Role badge (initial assigned role) */}
           {role && (
             <View style={[styles.roleBadge, { backgroundColor: role === 'ally' ? 'rgba(0,184,148,0.2)' : 'rgba(214,48,49,0.2)' }]}>
-              <Text style={[styles.roleText, { color: role === 'ally' ? Colors.alignment.ally : Colors.alignment.opponent }]}>
-                {role === 'ally' ? '🤝' : '⚔️'}
-              </Text>
+              <Ionicons
+                name={role === 'ally' ? 'hand-left-outline' : 'flash-outline'}
+                size={12}
+                color={role === 'ally' ? Colors.alignment.ally : Colors.alignment.opponent}
+              />
             </View>
           )}
           {/* Mode badge */}
@@ -209,11 +215,10 @@ const styles = StyleSheet.create({
   },
   roleBadge: {
     paddingHorizontal: 4,
-    paddingVertical: 1,
+    paddingVertical: 2,
     borderRadius: 6,
-  },
-  roleText: {
-    fontSize: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modeText: {
     fontSize: 9,

@@ -82,11 +82,14 @@ export class LeaderboardService {
   ): Promise<AggRow[]> {
     const params: (Date | number)[] = [];
     let dateFilter = '';
+    let paramIdx = 1;
     if (since) {
-      dateFilter = 'AND s.created_at >= ?';
+      dateFilter = `AND s.created_at >= $${paramIdx}`;
       params.push(since);
+      paramIdx++;
     }
     params.push(limit);
+    const limitParam = `$${paramIdx}`;
 
     const orderBy = this.getOrderByClause(category);
 
@@ -102,11 +105,11 @@ export class LeaderboardService {
         ROUND(AVG(s.total_score)) AS avg_score,
         MAX(s.consistency_score) AS longest_survive
       FROM scores s
-      JOIN users u ON u.id = s.user_id
+      JOIN users u ON u.id::text = s.user_id::text
       WHERE s.user_id IS NOT NULL ${dateFilter}
       GROUP BY s.user_id, u.display_name, u.xp, u.level, u.debates_completed
       ${orderBy}
-      LIMIT ?`,
+      LIMIT ${limitParam}`,
       params,
     );
 

@@ -4,6 +4,7 @@
 // ============================================================
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import Colors from '../theme/colors';
 import Spacing from '../theme/spacing';
@@ -15,11 +16,11 @@ type ActionButtonsProps = {
   onAction: (action: UserAction) => void;
 };
 
-const ACTIONS: { key: UserAction; emoji: string; label: string; color: string }[] = [
-  { key: 'counter', emoji: '\u2694\uFE0F', label: 'Counter', color: Colors.action.counter },
-  { key: 'defend', emoji: '\uD83D\uDEE1\uFE0F', label: 'Defend', color: Colors.action.defend },
-  { key: 'calm', emoji: '\uD83D\uDE0C', label: 'Calm', color: Colors.action.calm },
-  { key: 'walk_out', emoji: '\uD83D\uDEAA', label: 'Walk Out', color: Colors.action.walk_out },
+const ACTIONS: { key: UserAction; icon: keyof typeof Ionicons.glyphMap; label: string; color: string }[] = [
+  { key: 'counter', icon: 'flash-outline', label: 'Counter', color: Colors.action.counter },
+  { key: 'defend', icon: 'shield-outline', label: 'Defend', color: Colors.action.defend },
+  { key: 'calm', icon: 'leaf-outline', label: 'Calm', color: Colors.action.calm },
+  { key: 'walk_out', icon: 'exit-outline', label: 'Walk Out', color: Colors.action.walk_out },
 ];
 
 export default function ActionButtons({ enabled, onAction }: ActionButtonsProps) {
@@ -44,7 +45,7 @@ export default function ActionButtons({ enabled, onAction }: ActionButtonsProps)
           accessibilityLabel={`${action.label} action`}
           accessibilityState={{ disabled: !enabled }}
         >
-          <Text style={styles.emoji}>{action.emoji}</Text>
+          <Ionicons name={action.icon} size={18} color={enabled ? action.color : Colors.text.muted} />
           <Text
             style={[styles.label, { color: enabled ? action.color : Colors.text.muted }]}
           >
@@ -69,10 +70,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderRadius: 12,
     borderWidth: 1,
-  },
-  emoji: {
-    fontSize: 18,
-    marginBottom: 2,
   },
   label: {
     fontSize: Typography.fontSize.xs,

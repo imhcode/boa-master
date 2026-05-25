@@ -339,7 +339,7 @@ export class BrainstormService {
           if (!session) break;
           if (session.currentTurn >= session.maxTurns) break;
 
-          await new Promise(r => setTimeout(r, 100));
+          await new Promise(r => setTimeout(r, 10));
         }
         break;
       }

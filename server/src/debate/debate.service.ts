@@ -59,6 +59,8 @@ export class ActionBody {
 @Injectable()
 export class DebateService {
   private activeDebates = new Map<string, ActiveDebate>();
+  private static readonly DEBATE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+  private cleanupInterval: NodeJS.Timeout | null = null;
 
   constructor(
     @InjectRepository(DebateEntity)
@@ -75,7 +77,31 @@ export class DebateService {
     private readonly roomEventRepo: Repository<RoomEventEntity>,
     @InjectRepository(UserEntity)
     private readonly userRepo: Repository<UserEntity>,
-  ) {}
+  ) {
+    // Cleanup expired debates every 10 minutes
+    this.cleanupInterval = setInterval(
+      () => this.cleanupExpiredDebates(),
+      10 * 60 * 1000,
+    );
+  }
+
+  /** Remove stale debates that exceeded TTL (user disconnected without ending) */
+  private cleanupExpiredDebates(): void {
+    const now = Date.now();
+    const expired: string[] = [];
+    for (const [id, debate] of this.activeDebates) {
+      const age = now - debate.createdAt.getTime();
+      if (age > DebateService.DEBATE_TTL_MS) {
+        expired.push(id);
+      }
+    }
+    for (const id of expired) {
+      this.activeDebates.delete(id);
+    }
+    if (expired.length > 0) {
+      console.log(`[DebateService] Cleaned up ${expired.length} expired debate(s): ${expired.join(', ')}`);
+    }
+  }
 
   // ── Start Debate ─────────────────────────────────────────────────
 

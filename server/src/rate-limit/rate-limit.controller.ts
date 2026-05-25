@@ -4,12 +4,18 @@ import { JwtAuthGuard } from '../auth/auth.guard';
 import type { RequestUser } from './rate-limit.guard';
 
 @Controller('rate-limit')
-@UseGuards(JwtAuthGuard)
 export class RateLimitController {
   constructor(private readonly rateLimitService: RateLimitService) {}
 
   @Get('status')
-  getStatus(@Request() req: { user: RequestUser }) {
+  getStatus(@Request() req: { user: RequestUser | null }) {
+    // Guest mode: no JWT → user is null → return guest tier info
+    if (!req.user) {
+      return this.rateLimitService.getSubscriptionInfo(
+        'guest',
+        'guest' as any,
+      );
+    }
     return this.rateLimitService.getSubscriptionInfo(
       req.user.id,
       req.user.role,

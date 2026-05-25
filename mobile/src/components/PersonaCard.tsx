@@ -4,6 +4,7 @@
 // ============================================================
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import Colors from '../theme/colors';
 import Spacing from '../theme/spacing';
@@ -52,7 +53,11 @@ export default function PersonaCard({
     ? Colors.surface.elevated
     : Colors.surface.default;
 
-  const roleLabel = role === 'ally' ? '🤝 ALLY' : role === 'opponent' ? '⚔️ FOE' : null;
+  const roleConfig = role === 'ally'
+    ? { label: 'ALLY', icon: 'hand-left-outline' as const }
+    : role === 'opponent'
+      ? { label: 'FOE', icon: 'flash-outline' as const }
+      : null;
 
   return (
     <Pressable
@@ -90,16 +95,17 @@ export default function PersonaCard({
       />
 
       {/* Role badge — shown when selected with a role */}
-      {selected && roleLabel && (
+      {selected && roleConfig && (
         <View style={[styles.roleBadge, { backgroundColor: roleColor }]}>
-          <Text style={styles.roleBadgeText}>{roleLabel}</Text>
+          <Ionicons name={roleConfig.icon} size={11} color={Colors.text.inverse} />
+          <Text style={styles.roleBadgeText}>{roleConfig.label}</Text>
         </View>
       )}
 
       {/* Selected indicator — fallback check when no role */}
-      {selected && !roleLabel && (
+      {selected && !roleConfig && (
         <View style={styles.checkCircle}>
-          <Text style={styles.checkMark}>✓</Text>
+          <Ionicons name="checkmark" size={14} color={Colors.text.inverse} />
         </View>
       )}
     </Pressable>
@@ -163,11 +169,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkMark: {
-    fontSize: 12,
-    fontWeight: Typography.fontWeight.bold as '700',
-    color: Colors.text.inverse,
-  },
   roleBadge: {
     position: 'absolute',
     top: Spacing.sm,
@@ -175,6 +176,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     paddingVertical: 2,
     borderRadius: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
   },
   roleBadgeText: {
     fontSize: Typography.fontSize.xs,

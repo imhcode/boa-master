@@ -101,7 +101,7 @@ export const BRAINSTORM_ENGINE_DEFAULTS = {
   maxTurnsBmad: 40,
   maxAutoContinue: 3,
   maxConcurrentAgents: 2,
-  staggerDelayMs: [300, 1500] as [number, number],
+  staggerDelayMs: [100, 400] as [number, number],
   contextWindowSize: 10,
   minTurnsBeforeSynthesis: 6,
   ideasPerTechnique: 8,       // BMAD: switch technique every N ideas
@@ -465,21 +465,65 @@ export class BrainstormEngine {
       }
     }
 
-    // Stream agents sequentially with stagger
-    for (const agent of selectedAgents) {
-      if (this.session!.currentTurn >= this.session!.maxTurns) break;
+    if (selectedAgents.length <= 1) {
+      // Single agent — no parallelism needed
+      for (const agent of selectedAgents) {
+        if (this.session!.currentTurn >= this.session!.maxTurns) break;
+        const generator = this.generateResponseStream(agent);
+        for await (const event of generator) {
+          yield event;
+        }
+      }
+    } else {
+      // Multiple agents — run in parallel, buffer then yield interleaved
+      const agentEvents: Map<string, BrainstormStreamEvent[]> = new Map();
+      const agentDone: Map<string, boolean> = new Map();
 
-      const generator = this.generateResponseStream(agent);
-      for await (const event of generator) {
-        yield event;
+      for (const agent of selectedAgents) {
+        agentEvents.set(agent.name, []);
+        agentDone.set(agent.name, false);
       }
 
-      // Stagger delay between agents
-      if (agent !== selectedAgents[selectedAgents.length - 1]) {
-        const delay = this.config.staggerDelayMs[0] +
-          Math.random() * (this.config.staggerDelayMs[1] - this.config.staggerDelayMs[0]);
-        await new Promise(resolve => setTimeout(resolve, delay));
+      // Start all generators in parallel
+      const generators = selectedAgents.map(agent => ({
+        agent,
+        gen: this.generateResponseStream(agent),
+      }));
+
+      // Collect events from all generators concurrently
+      const collectPromises = generators.map(async ({ agent, gen }) => {
+        for await (const event of gen) {
+          agentEvents.get(agent.name)!.push(event);
+        }
+        agentDone.set(agent.name, true);
+      });
+
+      const collectAll = Promise.all(collectPromises);
+
+      // Yield events as they arrive (poll-based interleaving)
+      while (!Array.from(agentDone.values()).every(Boolean)) {
+        let yielded = false;
+        for (const agent of selectedAgents) {
+          const events = agentEvents.get(agent.name)!;
+          if (events.length > 0) {
+            yield events.shift()!;
+            yielded = true;
+          }
+        }
+        if (!yielded) {
+          await new Promise(r => setTimeout(r, 20)); // small poll interval
+        }
       }
+
+      // Drain remaining buffered events
+      for (const agent of selectedAgents) {
+        const events = agentEvents.get(agent.name)!;
+        for (const event of events) {
+          yield event;
+        }
+      }
+
+      await collectAll; // ensure all promises settled
     }
 
     // Increment auto-continue counter
