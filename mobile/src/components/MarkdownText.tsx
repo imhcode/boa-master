@@ -309,12 +309,12 @@ export default function MarkdownText({
   const lineHeight = 22;
 
   return (
-    <View>
+    <View style={{ overflow: 'hidden' }}>
       {blocks.map((block, blockIdx) => {
         switch (block.type) {
           case 'heading': {
             const lvl = block.level ?? 1;
-            const fontSize = lvl === 1 ? 20 : lvl === 2 ? 18 : 16;
+            const fontSize = lvl === 1 ? 17 : lvl === 2 ? 16 : 15;
             const fontWeight = lvl <= 2 ? '700' : '600';
             const parts = parseInline(block.content ?? '', agentColors);
             return (
@@ -324,8 +324,8 @@ export default function MarkdownText({
                   fontSize,
                   fontWeight: fontWeight as TextStyle['fontWeight'],
                   color: baseColor,
-                  marginTop: 8,
-                  marginBottom: 4,
+                  marginTop: 4,
+                  marginBottom: 2,
                 }}
               >
                 {renderInline(parts, baseColor, textSize, lineHeight)}
@@ -340,19 +340,19 @@ export default function MarkdownText({
                 style={{
                   backgroundColor: '#1a1a2e',
                   borderRadius: 8,
-                  paddingHorizontal: 12,
-                  paddingVertical: 10,
-                  marginVertical: 8,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  marginVertical: 4,
                   overflow: 'hidden',
                 }}
               >
                 {block.lang ? (
                   <Text
                     style={{
-                      fontSize: 11,
+                      fontSize: 10,
                       color: '#636e72',
                       fontFamily: 'monospace',
-                      marginBottom: 4,
+                      marginBottom: 2,
                     }}
                   >
                     {block.lang}
@@ -361,9 +361,9 @@ export default function MarkdownText({
                 <Text
                   style={{
                     fontFamily: 'monospace',
-                    fontSize: 13,
+                    fontSize: 12,
                     color: '#e0e0e0',
-                    lineHeight: 20,
+                    lineHeight: 18,
                   }}
                 >
                   {block.content}

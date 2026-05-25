@@ -125,14 +125,12 @@ export default function ChatMessage({ message, isStreaming }: ChatMessageProps) 
             message.clash && styles.clashBubble,
           ]}
         >
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-            <MarkdownText
-              isStreaming={isStreaming}
-              agentColors={PERSONA_COLORS}
-            >
-              {message.message}
-            </MarkdownText>
-          </View>
+          <MarkdownText
+            isStreaming={isStreaming}
+            agentColors={PERSONA_COLORS}
+          >
+            {message.message}
+          </MarkdownText>
         </View>
       </View>
     </View>
@@ -172,6 +170,7 @@ const styles = StyleSheet.create({
     maxWidth: '80%',
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
+    overflow: 'hidden',
   },
   userText: {
     fontSize: Typography.fontSize.md,
@@ -246,6 +245,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderWidth: 1,
     borderColor: Colors.border,
+    overflow: 'hidden',
   },
   clashBubble: {
     borderColor: Colors.clash.glow,
