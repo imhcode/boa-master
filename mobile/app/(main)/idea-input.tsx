@@ -22,7 +22,7 @@ import Colors from '../../src/theme/colors';
 import Spacing from '../../src/theme/spacing';
 import Typography from '../../src/theme/typography';
 
-type Suggestion = { label: string; icon: string };
+type Suggestion = { label: string; icon: keyof typeof Ionicons.glyphMap };
 
 const MAX_IDEA_LENGTH = 500;
 
@@ -137,6 +137,7 @@ export default function IdeaInputScreen() {
             </Pressable>
           ))}
         </View>
+      </View>
 
       {/* Footer */}
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.sm }]}>

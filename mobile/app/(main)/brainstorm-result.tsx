@@ -188,7 +188,7 @@ export default function BrainstormResultScreen() {
     try {
       await exportBrainstormPdf({
         idea: currentSession?.idea ?? '',
-        output: output as unknown as Record<string, unknown>,
+        output: output as any,
         focus: currentSession?.focus,
       });
     } catch (err) {
@@ -199,8 +199,8 @@ export default function BrainstormResultScreen() {
   const handleShareLink = useCallback(async () => {
     if (!id) return;
     try {
-      const { data } = await apiClient.post(`/share/brainstorm/${id}`);
-      if (data.shareUrl) {
+      const { data } = await apiClient.post<any>(`/share/brainstorm/${id}`);
+      if (data?.shareUrl) {
         Clipboard.setString(data.shareUrl);
         Alert.alert('Tautan Disalin', data.shareUrl);
       }

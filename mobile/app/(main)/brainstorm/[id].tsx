@@ -30,7 +30,6 @@ import { useBrainstormStore } from '../../../src/store/brainstormStore';
 import { useUIStore } from '../../../src/store/uiStore';
 import { apiClient } from '../../../src/utils/api';
 import MarkdownText from '../../../src/components/MarkdownText';
-import Colors from '../../../src/theme/colors';
 import Spacing from '../../../src/theme/spacing';
 import Typography from '../../../src/theme/typography';
 import type {
@@ -153,7 +152,7 @@ function TechniqueIndicator({ technique, index, total }: { technique: Brainstorm
   return (
     <View style={techniqueStyles.container}>
       <View style={techniqueStyles.badge}>
-        <Ionicons name="brain" size={14} color="#fff" style={techniqueStyles.badgeIcon} />
+        <Ionicons name="bulb-outline" size={14} color="#fff" style={techniqueStyles.badgeIcon} />
         <Text style={techniqueStyles.badgeName} numberOfLines={1}>{technique.name}</Text>
       </View>
       <Text style={techniqueStyles.progress}>{index + 1}/{total}</Text>

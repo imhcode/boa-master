@@ -5,7 +5,7 @@
 // ============================================================
 
 import { useLocalSearchParams, router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useCallback, useRef, useState } from 'react';
 import {
   Alert,
   Pressable,

@@ -19,6 +19,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { io, Socket } from 'socket.io-client';
 
 import Colors from '../../../src/theme/colors';
