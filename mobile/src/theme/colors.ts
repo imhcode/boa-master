@@ -79,18 +79,18 @@ export type ColorsType = {
 };
 
 const Colors: ColorsType = {
-  // Background layers — deep dark cinematic base
+  // Background layers — navy-based Stitch theme
   background: {
-    primary: '#0a0a0f',
-    secondary: '#12121a',
-    tertiary: '#1a1a2e',
-    card: '#16162a',
+    primary: '#0b1326',
+    secondary: '#131b2e',
+    tertiary: '#171f33',
+    card: '#131b2e',
   },
 
   // Surface — slightly elevated from background
   surface: {
-    default: '#1e1e3a',
-    elevated: '#252545',
+    default: '#171f33',
+    elevated: '#222a3d',
   },
 
   // Text — high contrast on dark backgrounds
@@ -145,7 +145,7 @@ const Colors: ColorsType = {
   },
 
   // Utility
-  border: '#2a2a4a',
+  border: '#222a3d',
   error: '#d63031',
   success: '#00b894',
   warning: '#fdcb6e',

@@ -27,6 +27,8 @@ import { useUIStore } from '../../../src/store/uiStore';
 import apiClient from '../../../src/utils/api';
 import { getOrCreateDeviceId } from '../../../src/utils/deviceId';
 
+import { useAuthStore } from '../../../src/store/authStore';
+
 // ── Mode data ─────────────────────────────────────────────────
 
 interface DebateMode {
@@ -98,6 +100,9 @@ const PRO_TIPS = [
 export default function DebateScreen() {
   const { totalDebates, xp, winRate, level, isLoadingStats, fetchStats } = useUserStore();
   const language = useUIStore((s) => s.language);
+  const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const avatarEmoji = isAuthenticated && user ? (user as any).avatarEmoji ?? '👤' : '👤';
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const [quickMatching, setQuickMatching] = useState(false);
@@ -152,7 +157,7 @@ export default function DebateScreen() {
           <View style={s.headerLeft}>
             <View style={s.avatarWrap}>
               <View style={s.avatarCircle}>
-                <Ionicons name="person" size={20} color={Stitch.primary.default} />
+                <Text style={s.avatarEmoji}>{avatarEmoji}</Text>
               </View>
               <View style={s.levelPill}>
                 <Text style={s.levelPillText}>Lv.{level}</Text>
@@ -341,6 +346,9 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: 'rgba(210, 187, 255, 0.3)',
+  },
+  avatarEmoji: {
+    fontSize: 20,
   },
   levelPill: {
     position: 'absolute',
