@@ -195,7 +195,7 @@ export class ShareService {
   }
 
   private buildShareUrl(token: string): string {
-    const baseUrl = process.env.SHARE_BASE_URL || 'https://localhost:3000';
+    const baseUrl = process.env.SHARE_BASE_URL || 'http://localhost:3000';
     return `${baseUrl}/share/${token}`;
   }
 }

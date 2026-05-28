@@ -189,7 +189,7 @@ export function renderBrainstormPage(data: BrainstormData, viewCount: number): s
   ${turnsHtml ? `<div class="section"><h2>💬 Percakapan</h2><div class="meta">20 pesan terakhir</div>${turnsHtml}</div>` : ''}
 
   <div class="footer">
-    <p>Dibuat dengan <a href="https://localhost:3000" target="_blank">BY ONE AYO</a></p>
+    <p>Dibuat dengan <a href="http://localhost:3000" target="_blank">BY ONE AYO</a></p>
     <p class="viewcount">👁️ ${viewCount} dilihat</p>
   </div>
 </div>
@@ -390,7 +390,7 @@ export function renderDebatePage(data: DebateData, viewCount: number): string {
   ${turnsHtml ? `<div class="section"><h2>💬 Percakapan</h2><div class="meta">20 pesan terakhir</div>${turnsHtml}</div>` : ''}
 
   <div class="footer">
-    <p>Dibuat dengan <a href="https://localhost:3000" target="_blank">BY ONE AYO</a></p>
+    <p>Dibuat dengan <a href="http://localhost:3000" target="_blank">BY ONE AYO</a></p>
     <p class="viewcount">👁️ ${viewCount} dilihat</p>
   </div>
 </div>
