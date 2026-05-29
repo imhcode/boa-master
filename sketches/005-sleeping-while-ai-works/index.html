@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sleeping while AI works</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0a0a0a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #fff;
+  }
+  .scene {
+    width: 1280px;
+    height: 720px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+  }
+
+  /* Left side: person sleeping */
+  .left {
+    width: 55%;
+    background: linear-gradient(135deg, #0c0c1d 0%, #1a1a2e 50%, #16213e 100%);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Bed / sleeping area */
+  .bed {
+    position: absolute;
+    bottom: 80px;
+    left: 60px;
+    right: 60px;
+    height: 200px;
+  }
+  .mattress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    background: #2a2a4a;
+    border-radius: 8px;
+  }
+  .pillow {
+    position: absolute;
+    bottom: 60px;
+    left: 20px;
+    width: 120px;
+    height: 40px;
+    background: #3a3a5a;
+    border-radius: 12px 12px 4px 4px;
+  }
+  .blanket {
+    position: absolute;
+    bottom: 55px;
+    left: 100px;
+    right: 20px;
+    height: 80px;
+    background: linear-gradient(180deg, #1e3a5f, #2a4a6f);
+    border-radius: 8px 8px 4px 4px;
+  }
+
+  /* Person silhouette */
+  .person {
+    position: absolute;
+    bottom: 60px;
+    left: 30px;
+  }
+  .person-head {
+    width: 50px;
+    height: 55px;
+    background: #d4a574;
+    border-radius: 50%;
+    position: absolute;
+    top: -70px;
+    left: 10px;
+  }
+  .person-body {
+    width: 160px;
+    height: 45px;
+    background: #3a3a5a;
+    border-radius: 20px;
+    position: relative;
+  }
+
+  /* Zzz animation */
+  .zzz {
+    position: absolute;
+    top: 120px;
+    right: 180px;
+    font-weight: 900;
+    color: rgba(106,178,242,0.4);
+  }
+  .z1 { font-size: 28px; animation: floatZ 3s infinite; }
+  .z2 { font-size: 36px; animation: floatZ 3s infinite 0.8s; top: -20px; right: -30px; }
+  .z3 { font-size: 44px; animation: floatZ 3s infinite 1.6s; top: -50px; right: -60px; }
+
+  @keyframes floatZ {
+    0% { opacity: 0; transform: translateY(10px); }
+    30% { opacity: 1; }
+    70% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-30px); }
+  }
+
+  /* Moon */
+  .moon {
+    position: absolute;
+    top: 60px;
+    left: 80px;
+    width: 80px;
+    height: 80px;
+    background: #f5e6ca;
+    border-radius: 50%;
+    box-shadow: 0 0 40px rgba(245,230,202,0.3), 0 0 80px rgba(245,230,202,0.1);
+  }
+  .moon-shadow {
+    position: absolute;
+    top: -10px;
+    left: 15px;
+    width: 70px;
+    height: 70px;
+    background: #0c0c1d;
+    border-radius: 50%;
+  }
+
+  /* Stars */
+  .stars {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+  }
+  .star {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    background: #fff;
+    border-radius: 50%;
+    animation: twinkle 2s infinite;
+  }
+  .star:nth-child(1) { top: 10%; left: 20%; animation-delay: 0s; }
+  .star:nth-child(2) { top: 15%; left: 50%; animation-delay: 0.5s; }
+  .star:nth-child(3) { top: 8%; left: 70%; animation-delay: 1s; }
+  .star:nth-child(4) { top: 25%; left: 35%; animation-delay: 1.5s; width: 2px; height: 2px; }
+  .star:nth-child(5) { top: 5%; left: 85%; animation-delay: 0.3s; }
+  .star:nth-child(6) { top: 30%; left: 10%; animation-delay: 0.7s; width: 2px; height: 2px; }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 1; }
+  }
+
+  /* Time label */
+  .time-label {
+    position: absolute;
+    top: 50px;
+    right: 50px;
+    text-align: right;
+  }
+  .time-clock {
+    font-size: 48px;
+    font-weight: 200;
+    color: rgba(255,255,255,0.3);
+  }
+  .time-text {
+    font-size: 14px;
+    color: rgba(255,255,255,0.2);
+    margin-top: 4px;
+  }
+
+  /* Right side: AI working */
+  .right {
+    width: 45%;
+    background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 40px;
+    border-left: 1px solid rgba(255,255,255,0.05);
+  }
+
+  .ai-header {
+    text-align: center;
+    margin-bottom: 30px;
+  }
+  .ai-header h2 {
+    font-size: 24px;
+    font-weight: 800;
+    color: #6ab2f2;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+  .ai-header p {
+    font-size: 13px;
+    color: #555;
+    margin-top: 4px;
+  }
+
+  /* Terminal-like progress */
+  .terminal {
+    background: #0d1117;
+    border: 1px solid #21262d;
+    border-radius: 12px;
+    padding: 20px;
+    font-family: "SF Mono", "Fira Code", "Courier New", monospace;
+    font-size: 13px;
+    line-height: 2;
+    color: #8b949e;
+  }
+  .term-line {
+    opacity: 0;
+    animation: termAppear 0.5s forwards;
+  }
+  .term-line:nth-child(1) { animation-delay: 0.5s; }
+  .term-line:nth-child(2) { animation-delay: 1s; }
+  .term-line:nth-child(3) { animation-delay: 1.5s; }
+  .term-line:nth-child(4) { animation-delay: 2s; }
+  .term-line:nth-child(5) { animation-delay: 2.5s; }
+  .term-line:nth-child(6) { animation-delay: 3s; }
+  .term-line:nth-child(7) { animation-delay: 3.5s; }
+  .term-line:nth-child(8) { animation-delay: 4s; }
+  .term-line:nth-child(9) { animation-delay: 4.5s; }
+
+  @keyframes termAppear {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .green { color: #3fb950; }
+  .blue { color: #6ab2f2; }
+  .yellow { color: #d29922; }
+  .red { color: #f85149; }
+  .white { color: #e6edf3; }
+  .dim { color: #484f58; }
+
+  /* Counter */
+  .counter {
+    display: flex;
+    gap: 24px;
+    margin-top: 24px;
+    justify-content: center;
+  }
+  .counter-item {
+    text-align: center;
+  }
+  .counter-num {
+    font-size: 32px;
+    font-weight: 900;
+    color: #6ab2f2;
+  }
+  .counter-label {
+    font-size: 11px;
+    color: #555;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+
+  /* Cursor blink */
+  .cursor {
+    display: inline-block;
+    width: 8px;
+    height: 16px;
+    background: #6ab2f2;
+    animation: blink 1s infinite;
+    vertical-align: middle;
+    margin-left: 2px;
+  }
+  @keyframes blink {
+    0%, 50% { opacity: 1; }
+    51%, 100% { opacity: 0; }
+  }
+
+  /* Divider glow */
+  .divider-glow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: linear-gradient(180deg, transparent, rgba(106,178,242,0.3), transparent);
+  }
+
+  /* Bottom text */
+  .bottom-text {
+    position: absolute;
+    bottom: 30px;
+    left: 0;
+    right: 0;
+    text-align: center;
+  }
+  .bottom-text p {
+    font-size: 14px;
+    color: #444;
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+<div class="scene">
+  <!-- LEFT: Sleeping -->
+  <div class="left">
+    <div class="stars">
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+      <div class="star"></div>
+    </div>
+
+    <div class="moon">
+      <div class="moon-shadow"></div>
+    </div>
+
+    <div class="time-label">
+      <div class="time-clock">02:00</div>
+      <div class="time-text">Fiqi tidur 💤</div>
+    </div>
+
+    <div class="bed">
+      <div class="person">
+        <div class="person-head"></div>
+        <div class="person-body"></div>
+      </div>
+      <div class="pillow"></div>
+      <div class="blanket"></div>
+      <div class="mattress"></div>
+    </div>
+
+    <div class="zzz z1">Z</div>
+    <div class="zzz z2">Z</div>
+    <div class="zzz z3">Z</div>
+  </div>
+
+  <!-- RIGHT: AI working -->
+  <div class="right">
+    <div class="divider-glow"></div>
+
+    <div class="ai-header">
+      <h2>🤖 Kia Kio Bot</h2>
+      <p>Working while you sleep</p>
+    </div>
+
+    <div class="terminal">
+      <div class="term-line"><span class="dim">$</span> <span class="blue">nest new</span> server <span class="green">✓</span></div>
+      <div class="term-line"><span class="dim">$</span> <span class="blue">build</span> debate-engine <span class="green">✓</span> <span class="dim">31 files</span></div>
+      <div class="term-line"><span class="dim">$</span> <span class="blue">generate</span> 21-persona <span class="green">✓</span></div>
+      <div class="term-line"><span class="dim">$</span> <span class="blue">setup</span> websocket-streaming <span class="green">✓</span></div>
+      <div class="term-line"><span class="dim">$</span> <span class="blue">build</span> mobile-app <span class="green">✓</span></div>
+      <div class="term-line"><span class="dim">$</span> <span class="blue">test</span> e2e-flow <span class="green">11/11 pass</span></div>
+      <div class="term-line"><span class="dim">$</span> <span class="blue">audit</span> git-secrets <span class="green">✓ clean</span></div>
+      <div class="term-line"><span class="dim">$</span> <span class="yellow">commit</span> <span class="white">168 commits total</span></div>
+      <div class="term-line"><span class="dim">$</span> <span class="cursor"></span></div>
+    </div>
+
+    <div class="counter">
+      <div class="counter-item">
+        <div class="counter-num">168</div>
+        <div class="counter-label">commits</div>
+      </div>
+      <div class="counter-item">
+        <div class="counter-num">31</div>
+        <div class="counter-label">engine files</div>
+      </div>
+      <div class="counter-item">
+        <div class="counter-num">21</div>
+        <div class="counter-label">AI persona</div>
+      </div>
+      <div class="counter-item">
+        <div class="counter-num">40+</div>
+        <div class="counter-label">API endpoints</div>
+      </div>
+    </div>
+
+    <div class="bottom-text">
+      <p>"Delegate the work. Review the result."</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telegram Chat — AI Agent Setup</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0a0a0a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .phone {
+    width: 380px;
+    height: 780px;
+    background: #17212b;
+    border-radius: 32px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+
+  /* Header */
+  .header {
+    background: #1c2733;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .back-arrow {
+    color: #6ab2f2;
+    font-size: 20px;
+    font-weight: 300;
+  }
+  .bot-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+  }
+  .bot-info {
+    flex: 1;
+  }
+  .bot-name {
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .bot-status {
+    color: #6ab2f2;
+    font-size: 12px;
+  }
+  .header-icons {
+    display: flex;
+    gap: 18px;
+    color: #6ab2f2;
+    font-size: 18px;
+  }
+
+  /* Chat area */
+  .chat {
+    flex: 1;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+    background: #0e1621;
+    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.02'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  /* Messages */
+  .msg {
+    max-width: 80%;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.45;
+    position: relative;
+  }
+  .msg-time {
+    font-size: 11px;
+    opacity: 0.5;
+    margin-top: 4px;
+    float: right;
+    margin-left: 8px;
+  }
+
+  /* Bot messages (left) */
+  .msg-bot {
+    background: #182533;
+    color: #f5f5f5;
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+  }
+
+  /* User messages (right) */
+  .msg-user {
+    background: #2b5278;
+    color: #f5f5f5;
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+  }
+
+  /* Time separator */
+  .time-sep {
+    text-align: center;
+    color: #6d7f8e;
+    font-size: 12px;
+    padding: 8px 0 4px;
+  }
+
+  /* Code block inside message */
+  .msg-code {
+    background: rgba(0,0,0,0.2);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 12px;
+    color: #a8d8a8;
+    margin: 4px 0;
+    line-height: 1.5;
+  }
+
+  .highlight {
+    color: #6ab2f2;
+    font-weight: 600;
+  }
+
+  /* Input bar */
+  .input-bar {
+    background: #17212b;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-top: 1px solid rgba(255,255,255,0.04);
+  }
+  .input-field {
+    flex: 1;
+    background: #242f3d;
+    border: none;
+    border-radius: 20px;
+    padding: 10px 16px;
+    color: #6d7f8e;
+    font-size: 14px;
+  }
+  .send-btn {
+    width: 36px;
+    height: 36px;
+    background: none;
+    border: none;
+    color: #6ab2f2;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .emoji-btn {
+    color: #6d7f8e;
+    font-size: 22px;
+  }
+  .attach-btn {
+    color: #6d7f8e;
+    font-size: 20px;
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="header">
+    <div class="back-arrow">‹</div>
+    <div class="bot-avatar">🤖</div>
+    <div class="bot-info">
+      <div class="bot-name">Kia Kio Bot</div>
+      <div class="bot-status">online</div>
+    </div>
+    <div class="header-icons">
+      <span>📞</span>
+      <span>⋮</span>
+    </div>
+  </div>
+
+  <div class="chat">
+    <div class="time-sep">Today</div>
+
+    <!-- Bot greeting -->
+    <div class="msg msg-bot">
+      👋 Halo Fiq! Ada yang bisa dibantu?
+      <span class="msg-time">01:48</span>
+    </div>
+
+    <!-- User: main request -->
+    <div class="msg msg-user">
+      bikinin aku AI Agent buat debate engine, sampe selesai. make no mistake.
+      <span class="msg-time">01:52</span>
+    </div>
+
+    <!-- Bot: confirm -->
+    <div class="msg msg-bot">
+      🔥 On it! Gue mulai setup BY ONE AYO — AI Social-Emotional Debate Engine.
+      <span class="msg-time">01:52</span>
+    </div>
+
+    <div class="msg msg-bot">
+      Plan gue:
+      <div class="msg-code">1. Setup NestJS backend + WebSocket<br>2. Build debate engine (tension, alignment, coalition)<br>3. 21 AI persona system<br>4. React Native mobile app<br>5. E2E testing</div>
+      <span class="msg-time">01:53</span>
+    </div>
+
+    <!-- User: go -->
+    <div class="msg msg-user">
+      gas 👊
+      <span class="msg-time">01:53</span>
+    </div>
+
+    <!-- Bot progress -->
+    <div class="msg msg-bot">
+      ⚙️ Phase 1 — Backend skeleton... ✅
+      <br>⚙️ Phase 2 — Debate engine... ✅
+      <br>⚙️ Phase 3 — Persona system... ✅
+      <br>⚙️ Phase 4 — Mobile app... ✅
+      <span class="msg-time">04:31</span>
+    </div>
+
+    <!-- Long gap - sleeping -->
+
+    <div class="time-sep">— 6 hours later —</div>
+
+    <!-- Morning message -->
+    <div class="msg msg-user">
+      udah?
+      <span class="msg-time">07:14</span>
+    </div>
+
+    <!-- Bot: done -->
+    <div class="msg msg-bot">
+      ✅ <span class="highlight">168 commits</span>. 31 engine files. 40+ API endpoints. 21 AI persona. 5 mode gameplay.
+      <br><br>App sudah jalan, APK sudah built. Mau gue deploy? 🚀
+      <span class="msg-time">07:14</span>
+    </div>
+
+    <div class="msg msg-user">
+      🔥🔥🔥
+      <span class="msg-time">07:14</span>
+    </div>
+  </div>
+
+  <div class="input-bar">
+    <span class="emoji-btn">😊</span>
+    <div class="input-field">Message</div>
+    <span class="attach-btn">📎</span>
+    <div class="send-btn">➤</div>
+  </div>
+</div>
+</body>
+</html>
