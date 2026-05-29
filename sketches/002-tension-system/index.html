@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BY ONE AYO — Tension System Infographic</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d0d0d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #fff;
+  }
+  .card {
+    width: 1280px;
+    height: 720px;
+    background: linear-gradient(180deg, #0a0a0a 0%, #111 100%);
+    position: relative;
+    overflow: hidden;
+    padding: 50px 60px;
+    display: flex;
+    flex-direction: column;
+  }
+  .header {
+    text-align: center;
+    margin-bottom: 30px;
+  }
+  .header h1 {
+    font-size: 42px;
+    font-weight: 900;
+    background: linear-gradient(90deg, #4CAF50, #FF9800, #f44336);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 3px;
+  }
+  .header p {
+    font-size: 18px;
+    color: #888;
+    margin-top: 6px;
+  }
+  .gauge-container {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 60px;
+  }
+  .gauge-left {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .gauge-svg { width: 320px; height: 200px; }
+  .bar-section {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    flex: 1;
+  }
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .bar-label {
+    width: 100px;
+    text-align: right;
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .bar-track {
+    flex: 1;
+    height: 36px;
+    background: #1a1a1a;
+    border-radius: 18px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    padding-left: 16px;
+    font-size: 14px;
+    font-weight: 700;
+    position: relative;
+    overflow: hidden;
+  }
+  .bar-fill::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.1) 50%, transparent 100%);
+    animation: shimmer 2s infinite;
+  }
+  @keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+  .calm .bar-fill { width: 30%; background: linear-gradient(90deg, #2196F3, #4CAF50); }
+  .engaged .bar-fill { width: 65%; background: linear-gradient(90deg, #4CAF50, #FF9800); }
+  .heated .bar-fill { width: 88%; background: linear-gradient(90deg, #FF9800, #f44336); }
+  .auto-attack .bar-fill { width: 95%; background: linear-gradient(90deg, #f44336, #b71c1c); animation: pulse 0.8s infinite; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+  .bar-desc {
+    width: 180px;
+    font-size: 13px;
+    color: #999;
+  }
+  .status-icons {
+    display: flex;
+    gap: 4px;
+    font-size: 16px;
+  }
+
+  /* Bottom section - AI behavior per zone */
+  .behavior-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-top: 10px;
+  }
+  .behavior-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+  }
+  .behavior-card .zone-icon { font-size: 28px; margin-bottom: 6px; }
+  .behavior-card .zone-name { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .behavior-card .zone-range { font-size: 12px; color: #666; margin-bottom: 8px; }
+  .behavior-card .zone-behavior { font-size: 13px; color: #aaa; line-height: 1.4; }
+
+  .calm-card { border-color: rgba(76,175,80,0.2); }
+  .calm-card .zone-name { color: #4CAF50; }
+  .engaged-card { border-color: rgba(255,152,0,0.2); }
+  .engaged-card .zone-name { color: #FF9800; }
+  .heated-card { border-color: rgba(244,67,54,0.2); }
+  .heated-card .zone-name { color: #f44336; }
+  .auto-card { border-color: rgba(183,28,28,0.3); }
+  .auto-card .zone-name { color: #ff5252; }
+
+  .bg-glow {
+    position: absolute;
+    width: 400px; height: 400px;
+    border-radius: 50%;
+    filter: blur(100px);
+    pointer-events: none;
+    opacity: 0.08;
+  }
+  .glow1 { background: #f44336; top: -100px; right: -100px; }
+  .glow2 { background: #FF9800; bottom: -100px; left: -100px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="bg-glow glow1"></div>
+  <div class="bg-glow glow2"></div>
+
+  <div class="header">
+    <h1>🔥 TENSION SYSTEM</h1>
+    <p>Makin tinggi tension → AI makin agresif → Bisa auto-attack tanpa giliran</p>
+  </div>
+
+  <div class="gauge-container">
+    <div class="gauge-left">
+      <svg class="gauge-svg" viewBox="0 0 320 180">
+        <!-- Gauge background -->
+        <path d="M 30 160 A 130 130 0 0 1 290 160" fill="none" stroke="#1a1a1a" stroke-width="24" stroke-linecap="round"/>
+        <!-- Green zone (0-30) -->
+        <path d="M 30 160 A 130 130 0 0 1 69 52" fill="none" stroke="#4CAF50" stroke-width="24" stroke-linecap="round" opacity="0.8"/>
+        <!-- Yellow zone (30-70) -->
+        <path d="M 69 52 A 130 130 0 0 1 251 52" fill="none" stroke="#FF9800" stroke-width="24" stroke-linecap="round" opacity="0.8"/>
+        <!-- Red zone (70-100) -->
+        <path d="M 251 52 A 130 130 0 0 1 290 160" fill="none" stroke="#f44336" stroke-width="24" stroke-linecap="round" opacity="0.8"/>
+        <!-- Needle at ~75 -->
+        <line x1="160" y1="160" x2="248" y2="70" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="160" cy="160" r="8" fill="#fff"/>
+        <!-- Value -->
+        <text x="160" y="120" text-anchor="middle" fill="#f44336" font-size="48" font-weight="900">75</text>
+        <text x="160" y="145" text-anchor="middle" fill="#888" font-size="14">/ 100</text>
+        <!-- Labels -->
+        <text x="40" y="155" fill="#4CAF50" font-size="11" font-weight="700">CALM</text>
+        <text x="125" y="40" fill="#FF9800" font-size="11" font-weight="700">ENGAGED</text>
+        <text x="245" y="155" fill="#f44336" font-size="11" font-weight="700">HEATED</text>
+      </svg>
+    </div>
+
+    <div class="bar-section">
+      <div class="bar-row calm">
+        <div class="bar-label" style="color:#4CAF50;">CALM</div>
+        <div class="bar-track"><div class="bar-fill">0–30</div></div>
+        <div class="bar-desc">AI sopan, argumen terstruktur</div>
+      </div>
+      <div class="bar-row engaged">
+        <div class="bar-label" style="color:#FF9800;">ENGAGED</div>
+        <div class="bar-track"><div class="bar-fill">30–70</div></div>
+        <div class="bar-desc">AI mulai agresif, argumen tajam</div>
+      </div>
+      <div class="bar-row heated">
+        <div class="bar-label" style="color:#f44336;">HEATED</div>
+        <div class="bar-track"><div class="bar-fill">70–100</div></div>
+        <div class="bar-desc">AI sangat agresif, bisa clash</div>
+      </div>
+      <div class="bar-row auto-attack">
+        <div class="bar-label" style="color:#ff5252;">⚡ AUTO</div>
+        <div class="bar-track"><div class="bar-fill">≥75 → AUTO-ATTACK!</div></div>
+        <div class="bar-desc">Nyerang tanpa giliran!</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="behavior-grid">
+    <div class="behavior-card calm-card">
+      <div class="zone-icon">😌</div>
+      <div class="zone-name">CALM</div>
+      <div class="zone-range">Tension 0–30</div>
+      <div class="zone-behavior">AI nanya pertanyaan klarifikasi. Response sopan & terstruktur.</div>
+    </div>
+    <div class="behavior-card engaged-card">
+      <div class="zone-icon">😤</div>
+      <div class="zone-name">ENGAGED</div>
+      <div class="zone-range">Tension 30–70</div>
+      <div class="zone-behavior">AI mulai challenge logika. Argumen lebih tajam & personal.</div>
+    </div>
+    <div class="behavior-card heated-card">
+      <div class="zone-icon">🤬</div>
+      <div class="zone-name">HEATED</div>
+      <div class="zone-range">Tension 70–100</div>
+      <div class="zone-behavior">AI clash bareng. Koalisi bisa terbentuk. Blur animation active.</div>
+    </div>
+    <div class="behavior-card auto-card">
+      <div class="zone-icon">⚡</div>
+      <div class="zone-name">AUTO-ATTACK</div>
+      <div class="zone-range">Trigger ≥ 75</div>
+      <div class="zone-behavior">AI nyerang TANPA giliran. Telegraph warning 2 detik sebelum impact.</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

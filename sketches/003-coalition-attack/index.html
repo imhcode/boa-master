@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BY ONE AYO — Coalition Attack</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0a0a0a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #fff;
+  }
+  .scene {
+    width: 1280px;
+    height: 720px;
+    background: radial-gradient(ellipse at center, #1a0000 0%, #0a0a0a 70%);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Top title */
+  .title {
+    text-align: center;
+    padding: 30px 0 10px;
+  }
+  .title h1 {
+    font-size: 38px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 6px;
+    color: #ff4444;
+    text-shadow: 0 0 30px rgba(255,68,68,0.4);
+  }
+  .title p {
+    font-size: 16px;
+    color: #888;
+    margin-top: 4px;
+  }
+
+  /* Battle arena */
+  .arena {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 80px;
+    position: relative;
+  }
+
+  /* User side */
+  .user-side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .avatar-circle {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 52px;
+    border: 4px solid #4a90d9;
+    box-shadow: 0 0 30px rgba(74,144,217,0.3);
+    background: rgba(74,144,217,0.1);
+  }
+  .user-name {
+    font-size: 18px;
+    font-weight: 700;
+    color: #4a90d9;
+  }
+  .user-hp {
+    width: 160px;
+    height: 14px;
+    background: #1a1a1a;
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  .user-hp-fill {
+    width: 35%;
+    height: 100%;
+    background: linear-gradient(90deg, #f44336, #ff5252);
+    border-radius: 7px;
+    animation: hpPulse 1s infinite;
+  }
+  @keyframes hpPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+  .hp-text { font-size: 13px; color: #ff5252; }
+
+  /* AI side */
+  .ai-side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+  }
+  .ai-row {
+    display: flex;
+    gap: 40px;
+    align-items: center;
+  }
+  .ai-agent {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+  }
+  .ai-avatar {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    border: 3px solid;
+  }
+  .ai-skeptic .ai-avatar { border-color: #ff9800; background: rgba(255,152,0,0.1); box-shadow: 0 0 25px rgba(255,152,0,0.2); }
+  .ai-ceo .ai-avatar { border-color: #9c27b0; background: rgba(156,39,176,0.1); box-shadow: 0 0 25px rgba(156,39,176,0.2); }
+  .ai-activist .ai-avatar { border-color: #f44336; background: rgba(244,67,54,0.1); box-shadow: 0 0 25px rgba(244,67,54,0.2); }
+
+  .ai-name { font-size: 14px; font-weight: 700; }
+  .ai-skeptic .ai-name { color: #ff9800; }
+  .ai-ceo .ai-name { color: #9c27b0; }
+  .ai-activist .ai-name { color: #f44336; }
+
+  .ai-alignment {
+    font-size: 11px;
+    padding: 2px 10px;
+    border-radius: 10px;
+    font-weight: 700;
+  }
+  .ai-skeptic .ai-alignment { background: rgba(255,152,0,0.15); color: #ff9800; }
+  .ai-ceo .ai-alignment { background: rgba(156,39,176,0.15); color: #9c27b0; }
+  .ai-activist .ai-alignment { background: rgba(244,67,54,0.15); color: #f44336; }
+
+  /* Attack beams */
+  .beams {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+  }
+  .beam {
+    position: absolute;
+    height: 3px;
+    border-radius: 2px;
+    animation: beamShoot 1.5s infinite;
+  }
+  .beam1 {
+    top: -40px;
+    left: 55%;
+    width: 200px;
+    background: linear-gradient(90deg, transparent, #ff9800, transparent);
+    transform: rotate(-15deg);
+    animation-delay: 0s;
+  }
+  .beam2 {
+    top: 0px;
+    left: 52%;
+    width: 220px;
+    background: linear-gradient(90deg, transparent, #9c27b0, transparent);
+    animation-delay: 0.3s;
+  }
+  .beam3 {
+    top: 40px;
+    left: 55%;
+    width: 190px;
+    background: linear-gradient(90deg, transparent, #f44336, transparent);
+    transform: rotate(15deg);
+    animation-delay: 0.6s;
+  }
+  @keyframes beamShoot {
+    0% { opacity: 0; transform: translateX(0); }
+    30% { opacity: 1; }
+    60% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(-80px); }
+  }
+
+  /* Coalition banner */
+  .coalition-banner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(255,0,0,0.1);
+    border: 2px solid rgba(255,68,68,0.4);
+    border-radius: 16px;
+    padding: 14px 28px;
+    text-align: center;
+    z-index: 5;
+    animation: bannerGlow 2s infinite;
+  }
+  @keyframes bannerGlow {
+    0%, 100% { box-shadow: 0 0 20px rgba(255,68,68,0.3); }
+    50% { box-shadow: 0 0 40px rgba(255,68,68,0.6); }
+  }
+  .coalition-banner h2 {
+    font-size: 22px;
+    font-weight: 900;
+    color: #ff4444;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+  }
+  .coalition-banner p {
+    font-size: 13px;
+    color: #ff8888;
+    margin-top: 4px;
+  }
+
+  /* Impact text */
+  .impact {
+    position: absolute;
+    left: 35%;
+    top: 45%;
+    font-size: 20px;
+    font-weight: 900;
+    color: #ff4444;
+    text-shadow: 0 0 20px rgba(255,68,68,0.6);
+    animation: impactFlash 0.8s infinite;
+    z-index: 6;
+  }
+  @keyframes impactFlash {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(1.1); }
+  }
+
+  /* Bottom: chat preview */
+  .chat-preview {
+    background: rgba(0,0,0,0.5);
+    border-top: 1px solid rgba(255,68,68,0.2);
+    padding: 14px 40px;
+    display: flex;
+    gap: 20px;
+  }
+  .chat-msg {
+    padding: 8px 16px;
+    border-radius: 12px;
+    font-size: 13px;
+    max-width: 350px;
+    line-height: 1.4;
+  }
+  .msg-attack {
+    background: rgba(244,67,54,0.1);
+    border: 1px solid rgba(244,67,54,0.2);
+    color: #ff8888;
+  }
+  .msg-attack .sender { font-weight: 700; color: #f44336; font-size: 12px; }
+  .msg-user {
+    background: rgba(74,144,217,0.1);
+    border: 1px solid rgba(74,144,217,0.2);
+    color: #8ab4f8;
+    margin-left: auto;
+  }
+  .msg-user .sender { font-weight: 700; color: #4a90d9; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="title">
+    <h1>⚔️ COALITION ATTACK</h1>
+    <p>2+ AI alignment &lt; -50 → Gabung kekuatan → Serangan beruntun</p>
+  </div>
+
+  <div class="arena">
+    <div class="user-side">
+      <div class="avatar-circle">🧑</div>
+      <div class="user-name">KAMU</div>
+      <div class="user-hp"><div class="user-hp-fill"></div></div>
+      <div class="hp-text">HP 35%</div>
+    </div>
+
+    <div class="beams">
+      <div class="beam beam1"></div>
+      <div class="beam beam2"></div>
+      <div class="beam beam3"></div>
+    </div>
+
+    <div class="coalition-banner">
+      <h2>🤝 COALITION</h2>
+      <p>Skeptic + CEO + Activist bersatu menyerang</p>
+    </div>
+
+    <div class="impact">💥 IMPACT!</div>
+
+    <div class="ai-side">
+      <div class="ai-row">
+        <div class="ai-agent ai-skeptic">
+          <div class="ai-avatar">🤨</div>
+          <div class="ai-name">SKEPTIC</div>
+          <div class="ai-alignment">-72 OPPONENT</div>
+        </div>
+        <div class="ai-agent ai-ceo">
+          <div class="ai-avatar">💼</div>
+          <div class="ai-name">CEO</div>
+          <div class="ai-alignment">-65 OPPONENT</div>
+        </div>
+        <div class="ai-agent ai-activist">
+          <div class="ai-avatar">✊</div>
+          <div class="ai-name">ACTIVIST</div>
+          <div class="ai-alignment">-81 OPPONENT</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chat-preview">
+    <div class="chat-msg msg-attack">
+      <div class="sender">🤨 SKEPTIC</div>
+      Data kamu dari mana? Ini bukan argumen, ini assumption.
+    </div>
+    <div class="chat-msg msg-attack">
+      <div class="sender">💼 CEO</div>
+      Dari sisi bisnis, ide ini gapnya di revenue model. Mana proof-nya?
+    </div>
+    <div class="chat-msg msg-attack">
+      <div class="sender">✊ ACTIVIST</div>
+      Kamu mikirin profit doang. Ini dampak sosialnya apa?!
+    </div>
+  </div>
+</div>
+</body>
+</html>
