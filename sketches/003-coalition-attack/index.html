@@ -190,19 +190,15 @@
     100% { opacity: 0; transform: translateX(-80px); }
   }
 
-  /* Coalition banner */
+  /* Coalition banner — positioned above AI agents */
   .coalition-banner {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
     background: rgba(255,0,0,0.1);
     border: 2px solid rgba(255,68,68,0.4);
     border-radius: 16px;
-    padding: 14px 28px;
+    padding: 10px 24px;
     text-align: center;
-    z-index: 5;
     animation: bannerGlow 2s infinite;
+    margin-bottom: 8px;
   }
   @keyframes bannerGlow {
     0%, 100% { box-shadow: 0 0 20px rgba(255,68,68,0.3); }
@@ -221,17 +217,20 @@
     margin-top: 4px;
   }
 
-  /* Impact text */
+  /* Impact text — positioned on user avatar */
   .impact {
     position: absolute;
-    left: 35%;
-    top: 45%;
-    font-size: 20px;
+    top: -18px;
+    right: -30px;
+    font-size: 18px;
     font-weight: 900;
     color: #ff4444;
     text-shadow: 0 0 20px rgba(255,68,68,0.6);
     animation: impactFlash 0.8s infinite;
     z-index: 6;
+  }
+  .user-side {
+    position: relative;
   }
   @keyframes impactFlash {
     0%, 100% { opacity: 1; transform: scale(1); }
@@ -277,6 +276,7 @@
 
   <div class="arena">
     <div class="user-side">
+      <div class="impact">💥 IMPACT!</div>
       <div class="avatar-circle">🧑</div>
       <div class="user-name">KAMU</div>
       <div class="user-hp"><div class="user-hp-fill"></div></div>
@@ -289,14 +289,11 @@
       <div class="beam beam3"></div>
     </div>
 
-    <div class="coalition-banner">
-      <h2>🤝 COALITION</h2>
-      <p>Skeptic + CEO + Activist bersatu menyerang</p>
-    </div>
-
-    <div class="impact">💥 IMPACT!</div>
-
     <div class="ai-side">
+      <div class="coalition-banner">
+        <h2>🤝 COALITION</h2>
+        <p>Skeptic + CEO + Activist bersatu menyerang</p>
+      </div>
       <div class="ai-row">
         <div class="ai-agent ai-skeptic">
           <div class="ai-avatar">🤨</div>
